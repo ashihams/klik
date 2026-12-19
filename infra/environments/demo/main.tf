@@ -70,6 +70,8 @@ module "voice" {
   alb_security_group_id      = module.network.alb_security_group_id
   task_security_group_id     = module.network.task_security_group_id
   app_region                 = var.app_region
+  bedrock_region             = var.bedrock_region
+  nova_sonic_model_id        = var.nova_sonic_model_id
   read_parameters_policy_arn = module.parameters.read_policy_arn
   container_environment = {
     APP_REGION              = var.app_region
@@ -85,7 +87,7 @@ module "voice" {
     PUBLIC_VOICE_WSS_URL    = local.public_voice_wss_url
     PUBLIC_API_URL          = local.public_api_url
     CALL_EVENTS_QUEUE_URL   = module.data.call_events_queue_url
-    ECHO_MODE               = "1"
+    ECHO_MODE               = "0"
     TABLE_USERS             = module.data.table_names.users
     TABLE_CONTACTS          = module.data.table_names.contacts
     TABLE_REMINDERS         = module.data.table_names.reminders

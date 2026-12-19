@@ -25,7 +25,7 @@ variable "voice_desired_count" {
 variable "image_tag" {
   description = "ECR image tag. Changing it rebuilds and pushes the voice image."
   type        = string
-  default     = "stage2"
+  default     = "stage3"
 }
 
 variable "enable_alb" {
@@ -68,6 +68,16 @@ variable "task_security_group_id" {
 
 variable "app_region" {
   description = "Region for logs and the task environment."
+  type        = string
+}
+
+variable "bedrock_region" {
+  description = "Region for Nova 2 Sonic."
+  type        = string
+}
+
+variable "nova_sonic_model_id" {
+  description = "Nova 2 Sonic model id. Comes from the demo variable, not a hardcoded ARN in app code."
   type        = string
 }
 

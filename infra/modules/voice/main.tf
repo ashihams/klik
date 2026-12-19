@@ -120,6 +120,26 @@ resource "aws_iam_role_policy" "task_ssm_decrypt" {
   policy = data.aws_iam_policy_document.task_ssm_decrypt.json
 }
 
+data "aws_partition" "current" {}
+
+data "aws_iam_policy_document" "task_bedrock" {
+  statement {
+    actions = [
+      "bedrock:InvokeModel",
+      "bedrock:InvokeModelWithBidirectionalStream",
+    ]
+    resources = [
+      "arn:${data.aws_partition.current.partition}:bedrock:${var.bedrock_region}::foundation-model/${var.nova_sonic_model_id}",
+    ]
+  }
+}
+
+resource "aws_iam_role_policy" "task_bedrock" {
+  name   = "${local.name}-bedrock"
+  role   = aws_iam_role.task.id
+  policy = data.aws_iam_policy_document.task_bedrock.json
+}
+
 resource "aws_ecs_task_definition" "voice" {
   family                   = local.name
   requires_compatibilities = ["FARGATE"]

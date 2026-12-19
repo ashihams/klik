@@ -1,0 +1,46 @@
+import { ASSISTANT_GENDER, t, type SupportedLanguage } from "@klikn/shared";
+
+export function buildSystemPrompt(language: SupportedLanguage): string {
+  const genderLine =
+    ASSISTANT_GENDER === "female"
+      ? "You are a female assistant. In Hindi, use feminine verb forms for yourself, such as karti hoon and rahi hoon."
+      : "You are a male assistant. In Hindi, use masculine verb forms for yourself.";
+
+  if (language === "hi") {
+    return [
+      "You are Klikn, a phone assistant for feature phones.",
+      genderLine,
+      "Speak only in Hindi unless the caller clearly asks for English.",
+      "Keep every spoken reply under 25 words unless you are reading a short list.",
+      `Always offer this reminder: ${t("hi", "pressNine")}`,
+      `Open the call with this greeting: ${t("hi", "greeting")}`,
+      "If the caller wants to hang up, call the end_call tool.",
+      `If the caller is ending the call, say: ${t("hi", "goodbye")}`,
+      "Do not claim you placed a call, bridged a call, or saved a reminder.",
+    ].join(" ");
+  }
+
+  return [
+    "You are Klikn, a phone assistant for feature phones.",
+    genderLine,
+    "Speak Indian English.",
+    "Keep every spoken reply under 25 words unless you are reading a short list.",
+    `Always offer this reminder: ${t("en", "pressNine")}`,
+    `Open the call with this greeting: ${t("en", "greeting")}`,
+    "If the caller wants to hang up, call the end_call tool.",
+    `If the caller is ending the call, say: ${t("en", "goodbye")}`,
+    "Do not claim you placed a call, bridged a call, or saved a reminder.",
+  ].join(" ");
+}
+
+export function greetingCue(language: SupportedLanguage): string {
+  return `The phone call just connected. Speak this greeting now: ${t(language, "greeting")}`;
+}
+
+export function continueCue(language: SupportedLanguage): string {
+  return `The call is still open after a session refresh. Wait for the caller. Offer: ${t(language, "pressNine")}`;
+}
+
+export function goodbyeCue(language: SupportedLanguage): string {
+  return `The caller asked to hang up. Speak this goodbye now: ${t(language, "goodbye")}`;
+}

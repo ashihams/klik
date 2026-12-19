@@ -40,9 +40,9 @@ variable "nova_sonic_model_id" {
 }
 
 variable "sonic_voice_id" {
-  description = "Nova 2 Sonic voice id written to SSM. Leave unset until a voice is chosen."
+  description = "Nova 2 Sonic voice id written to SSM. kiara is the Hindi feminine voice."
   type        = string
-  default     = "unset"
+  default     = "kiara"
 }
 
 variable "voice_engine" {
@@ -111,7 +111,7 @@ variable "voice_desired_count" {
 variable "image_tag" {
   description = "Voice image tag. Changing it rebuilds and pushes through terraform_data."
   type        = string
-  default     = "stage2"
+  default     = "stage3"
 }
 
 variable "enable_alb" {

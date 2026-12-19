@@ -23,6 +23,11 @@ const mediaSchema = z.object({
 const simpleSchema = z.object({
   event: z.enum(["connected", "dtmf", "mark", "stop"]),
   streamSid: z.string().optional(),
+  dtmf: z
+    .object({
+      digit: z.string().min(1),
+    })
+    .optional(),
 });
 
 export const streamMessageSchema = z.union([startSchema, mediaSchema, simpleSchema]);
@@ -38,6 +43,14 @@ export function echoMediaMessage(streamSid: string, payload: string): string {
     event: "media",
     streamSid,
     media: { payload: echoMulawBase64(payload) },
+  });
+}
+
+export function mediaMessage(streamSid: string, payload: string): string {
+  return JSON.stringify({
+    event: "media",
+    streamSid,
+    media: { payload },
   });
 }
 

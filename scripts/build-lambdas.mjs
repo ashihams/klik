@@ -7,8 +7,18 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const out = path.join(root, "dist", "lambdas");
 mkdirSync(out, { recursive: true });
 
+function quoteWin(value) {
+  if (process.platform !== "win32") return value;
+  if (!/[\s"]/u.test(value)) return value;
+  return `"${value.replace(/"/g, '\\"')}"`;
+}
+
 function run(command, args) {
-  const result = spawnSync(command, args, { cwd: root, stdio: "inherit", shell: true });
+  const result = spawnSync(quoteWin(command), args.map(quoteWin), {
+    cwd: root,
+    stdio: "inherit",
+    shell: true,
+  });
   if (result.status !== 0) {
     process.exit(result.status ?? 1);
   }
