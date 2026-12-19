@@ -7,5 +7,5 @@ export type { LoggerOptions } from "./logger.js";
 export { InvalidPhoneError, isE164, maskPhone, maskPhonesInText, toE164 } from "./phone.js";
 export { withRetry } from "./retry.js";
 export type { RetryOptions } from "./retry.js";
-export { I18N_KEYS, t } from "./i18n.js";
+export { I18N_KEYS, t, tf } from "./i18n.js";
 export type { I18nKey } from "./i18n.js";

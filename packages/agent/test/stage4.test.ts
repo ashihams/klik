@@ -60,7 +60,7 @@ const runtime: MapsRuntime = {
 
 describe("stage 4 tools", () => {
   it("returns at most three ranked places", async () => {
-    const result = (await runTool("find_places", { query: "plumber" }, runtime)) as {
+    const result = (await runTool("find_places", { query: "plumber" }, { maps: runtime })) as {
       ok: boolean;
       places: Array<{ placeId: string }>;
     };
@@ -70,7 +70,7 @@ describe("stage 4 tools", () => {
   });
 
   it("returns place details from get_place", async () => {
-    const result = (await runTool("get_place", { placeId: "p1" }, runtime)) as {
+    const result = (await runTool("get_place", { placeId: "p1" }, { maps: runtime })) as {
       ok: boolean;
       place: { phone: string };
     };

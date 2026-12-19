@@ -4,7 +4,7 @@ Voice assistant for feature phones. A person calls a normal phone number and tal
 
 Build spec: [docs/SPEC.md](docs/SPEC.md). Product notes from the earlier one-pager are in `klik spec.pdf`. Where they disagree, `docs/SPEC.md` wins.
 
-Stages 0 through 4 are written. None of them have been applied. AWS credentials on this machine were rejected, so the state bucket, VPC, tables, parameters, budget, voice service, and API do not exist yet. The Twilio account has no incoming phone number, so the real-phone tests cannot run yet.
+Stages 0 through 5 are written. None of them have been applied. AWS credentials on this machine were rejected, so the state bucket, VPC, tables, parameters, budget, voice service, and API do not exist yet. The Twilio account has no incoming phone number, so the real-phone tests cannot run yet.
 
 After credentials work:
 
@@ -48,5 +48,15 @@ npx tsx scripts/maps-compare.ts
 ```
 
 The script runs 10 fixture queries against Amazon Location and, if `MAPS_GOOGLE_KEY` is set, Google. Pick Amazon Location when 8 of 10 queries resolve. Place search uses the caller profile city and area when a users row exists, otherwise the default city and area. Results are cached in process memory for 24 hours. The Stage 1 decision left out the DynamoDB cache table.
+
+## Stage 5 vendor call
+
+Set `TWILIO_FROM_NUMBER` to the Twilio number in E.164. For a safe demo, set `VENDOR_NUMBER_OVERRIDE` to your test phone. After the voice server is reachable:
+
+```bash
+npx tsx scripts/place-call.ts +91XXXXXXXXXX
+```
+
+A user call can propose a shop check. The server dials only after DTMF 1. The vendor leg uses a second Sonic session. After the summary, DTMF 1 bridges both legs into conference `check-<checkId>` for at most `DEMO_MAX_BRIDGE_SECONDS`. Point the Twilio status callback at `/twilio/status`.
 
 `make deploy` runs `node scripts/build-lambdas.mjs`, then `terraform apply`. The voice image push is a `terraform_data` local-exec of `scripts/push-image.sh`, triggered by `image_tag`.

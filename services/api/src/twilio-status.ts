@@ -1,4 +1,5 @@
-import { createLogger } from "@klikn/shared";
+import { SendMessageCommand, SQSClient } from "@aws-sdk/client-sqs";
+import { createLogger, withRetry } from "@klikn/shared";
 import twilio from "twilio";
 import { z } from "zod";
 import { loadTwilioAuthToken } from "./ssm.js";
@@ -27,6 +28,28 @@ export async function handler(rawEvent: unknown) {
     log.error("twilio status signature rejected");
     return { statusCode: 403, body: "forbidden" };
   }
+
+  const queueUrl = process.env.CALL_EVENTS_QUEUE_URL;
+  const callSid = params.CallSid ?? "";
+  const callStatus = params.CallStatus ?? "";
+  if (queueUrl && callSid && callStatus) {
+    const client = new SQSClient({ region: process.env.APP_REGION });
+    await withRetry(
+      () =>
+        client.send(
+          new SendMessageCommand({
+            QueueUrl: queueUrl,
+            MessageBody: JSON.stringify({
+              callSid,
+              callStatus,
+              answeredBy: params.AnsweredBy,
+            }),
+          }),
+        ),
+      { timeoutMs: 3000, retries: 2 },
+    );
+  }
+
   log.info({ status: params.CallStatus ?? "unknown" }, "call status");
   return { statusCode: 204, body: "" };
 }

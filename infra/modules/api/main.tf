@@ -59,6 +59,11 @@ data "aws_iam_policy_document" "lambda" {
     actions   = ["kms:Decrypt"]
     resources = [data.aws_kms_alias.ssm.target_key_arn]
   }
+
+  statement {
+    actions   = ["sqs:SendMessage"]
+    resources = [var.call_events_queue_arn]
+  }
 }
 
 resource "aws_iam_role_policy" "lambda" {
@@ -117,6 +122,7 @@ resource "aws_lambda_function" "status" {
       APP_REGION              = var.app_region
       PUBLIC_API_URL          = local.public_api_url
       TWILIO_AUTH_TOKEN_PARAM = "/klikn/twilio/auth_token"
+      CALL_EVENTS_QUEUE_URL   = var.call_events_queue_url
     }
   }
 
