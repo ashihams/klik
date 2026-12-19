@@ -1,5 +1,5 @@
 variable "project" {
-  description = "Project tag."
+  description = "Project tag and name prefix."
   type        = string
   default     = "klikn"
 }
@@ -11,7 +11,7 @@ variable "env" {
 }
 
 variable "tags" {
-  description = "Extra tags merged onto resources when this module is implemented."
+  description = "Extra tags merged onto resources. Provider default_tags still apply."
   type        = map(string)
   default     = {}
 }

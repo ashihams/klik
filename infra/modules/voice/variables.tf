@@ -15,3 +15,9 @@ variable "tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "voice_desired_count" {
+  description = "Fargate desired count. The ECS service is created in Stage 2. Default 0."
+  type        = number
+  default     = 0
+}

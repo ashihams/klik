@@ -3,3 +3,11 @@ env            = "demo"
 owner          = "replace-with-your-name"
 app_region     = "ap-northeast-1"
 bedrock_region = "ap-northeast-1"
+
+nova_sonic_model_id = "amazon.nova-2-sonic-v1:0"
+sonic_voice_id      = "unset"
+voice_engine        = "sonic"
+maps_provider       = "amazon"
+
+budget_limit_usd   = 10
+budget_alert_email = "replace-with-your-email@example.com"
