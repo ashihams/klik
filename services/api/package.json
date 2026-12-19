@@ -1,0 +1,12 @@
+{
+  "name": "@klikn/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@aws-sdk/client-ssm": "^3.940.0",
+    "@klikn/shared": "0.0.0",
+    "twilio": "^5.10.4",
+    "zod": "^4.1.13"
+  }
+}

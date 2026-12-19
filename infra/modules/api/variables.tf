@@ -1,5 +1,5 @@
 variable "project" {
-  description = "Project tag."
+  description = "Project tag and name prefix."
   type        = string
   default     = "klikn"
 }
@@ -11,7 +11,32 @@ variable "env" {
 }
 
 variable "tags" {
-  description = "Extra tags merged onto resources when this module is implemented."
+  description = "Extra tags."
   type        = map(string)
   default     = {}
+}
+
+variable "app_region" {
+  description = "Region passed to the Lambdas."
+  type        = string
+}
+
+variable "voice_zip_path" {
+  description = "Path to the twilio-voice Lambda zip."
+  type        = string
+}
+
+variable "status_zip_path" {
+  description = "Path to the twilio-status Lambda zip."
+  type        = string
+}
+
+variable "public_api_url" {
+  description = "Public API base URL used for Twilio signature checks."
+  type        = string
+}
+
+variable "public_voice_wss_url" {
+  description = "Public wss URL placed in the Stream TwiML."
+  type        = string
 }

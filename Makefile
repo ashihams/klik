@@ -23,9 +23,11 @@ bootstrap:
 	terraform -chdir=infra/bootstrap apply
 
 plan:
+	node scripts/build-lambdas.mjs
 	terraform -chdir=infra/environments/demo plan
 
 deploy:
+	node scripts/build-lambdas.mjs
 	terraform -chdir=infra/environments/demo apply
 
 destroy:

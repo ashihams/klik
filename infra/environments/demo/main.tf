@@ -12,6 +12,19 @@ module "data" {
   env     = var.env
 }
 
+locals {
+  public_voice_wss_url = (
+    var.public_voice_wss_url != "" && var.public_voice_wss_url != "unset"
+    ? var.public_voice_wss_url
+    : var.enable_alb && var.domain_name != "" ? "wss://${var.domain_name}/media" : "unset"
+  )
+  public_api_url = (
+    var.public_api_url != "" && var.public_api_url != "unset"
+    ? var.public_api_url
+    : module.api.api_url
+  )
+}
+
 module "parameters" {
   source = "../../modules/parameters"
 
@@ -26,8 +39,8 @@ module "parameters" {
   sonic_voice_id          = var.sonic_voice_id
   voice_engine            = var.voice_engine
   maps_provider           = var.maps_provider
-  public_voice_wss_url    = var.public_voice_wss_url
-  public_api_url          = var.public_api_url
+  public_voice_wss_url    = local.public_voice_wss_url
+  public_api_url          = local.public_api_url
   default_language        = var.default_language
   demo_max_bridge_seconds = var.demo_max_bridge_seconds
   vendor_qa_max_seconds   = var.vendor_qa_max_seconds
@@ -45,7 +58,53 @@ module "budget" {
 module "voice" {
   source = "../../modules/voice"
 
-  project             = var.project
-  env                 = var.env
-  voice_desired_count = var.voice_desired_count
+  project                    = var.project
+  env                        = var.env
+  voice_desired_count        = var.voice_desired_count
+  image_tag                  = var.image_tag
+  enable_alb                 = var.enable_alb
+  domain_name                = var.domain_name
+  route53_zone_id            = var.route53_zone_id
+  vpc_id                     = module.network.vpc_id
+  public_subnet_ids          = module.network.public_subnet_ids
+  alb_security_group_id      = module.network.alb_security_group_id
+  task_security_group_id     = module.network.task_security_group_id
+  app_region                 = var.app_region
+  read_parameters_policy_arn = module.parameters.read_policy_arn
+  container_environment = {
+    APP_REGION              = var.app_region
+    BEDROCK_REGION          = var.bedrock_region
+    NOVA_SONIC_MODEL_ID     = var.nova_sonic_model_id
+    SONIC_VOICE_ID          = var.sonic_voice_id
+    VOICE_ENGINE            = var.voice_engine
+    MAPS_PROVIDER           = var.maps_provider
+    SSM_PREFIX              = "/klikn"
+    DEFAULT_LANGUAGE        = var.default_language
+    DEMO_MAX_BRIDGE_SECONDS = tostring(var.demo_max_bridge_seconds)
+    VENDOR_QA_MAX_SECONDS   = tostring(var.vendor_qa_max_seconds)
+    PUBLIC_VOICE_WSS_URL    = local.public_voice_wss_url
+    PUBLIC_API_URL          = local.public_api_url
+    CALL_EVENTS_QUEUE_URL   = module.data.call_events_queue_url
+    ECHO_MODE               = "1"
+    TABLE_USERS             = module.data.table_names.users
+    TABLE_CONTACTS          = module.data.table_names.contacts
+    TABLE_REMINDERS         = module.data.table_names.reminders
+    TABLE_CALL_SESSIONS     = module.data.table_names.call_sessions
+    TABLE_NAV_SESSIONS      = module.data.table_names.nav_sessions
+    TABLE_VENDOR_CHECKS     = module.data.table_names.vendor_checks
+    TABLE_CALL_LOG          = module.data.table_names.call_log
+    TWILIO_AUTH_TOKEN_PARAM = "/klikn/twilio/auth_token"
+  }
+}
+
+module "api" {
+  source = "../../modules/api"
+
+  project              = var.project
+  env                  = var.env
+  app_region           = var.app_region
+  voice_zip_path       = abspath("${path.root}/../../../dist/lambdas/twilio-voice.zip")
+  status_zip_path      = abspath("${path.root}/../../../dist/lambdas/twilio-status.zip")
+  public_api_url       = var.public_api_url
+  public_voice_wss_url = local.public_voice_wss_url
 }

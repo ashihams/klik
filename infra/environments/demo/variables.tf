@@ -108,6 +108,30 @@ variable "voice_desired_count" {
   }
 }
 
+variable "image_tag" {
+  description = "Voice image tag. Changing it rebuilds and pushes through terraform_data."
+  type        = string
+  default     = "stage2"
+}
+
+variable "enable_alb" {
+  description = "Create the public voice ALB. Leave false when using ngrok."
+  type        = bool
+  default     = false
+}
+
+variable "domain_name" {
+  description = "DNS name for the voice ALB certificate. Required when enable_alb is true."
+  type        = string
+  default     = ""
+}
+
+variable "route53_zone_id" {
+  description = "Optional Route 53 zone for ACM DNS validation."
+  type        = string
+  default     = ""
+}
+
 variable "budget_limit_usd" {
   description = "Monthly AWS budget in USD."
   type        = number
