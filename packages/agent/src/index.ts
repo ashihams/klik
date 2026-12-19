@@ -19,7 +19,10 @@ export {
 export { CallSession } from "./call-session.js";
 export { CALL_STATES, transition } from "./fsm.js";
 export type { CallEvent, CallState } from "./fsm.js";
-export { turnLatencyEmf } from "./metrics.js";
+export { activeCallsEmf, reminderOutcomeEmf, turnLatencyEmf, vendorOutcomeEmf } from "./metrics.js";
+export { MemoryRateLimiter, calendarDate, limitError } from "./rate-limit.js";
+export type { RateKind, RateLimiter } from "./rate-limit.js";
+export { isPinLocked, PIN_LOCKOUT_FAILURES } from "./pin-lock.js";
 export { buildSystemPrompt, continueCue, goodbyeCue, greetingCue } from "./prompts.js";
 export { SonicSession } from "./sonic-session.js";
 export { TOOLS, runTool } from "./tools.js";

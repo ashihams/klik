@@ -82,3 +82,8 @@ output "reminder_schedule_group" {
   description = "EventBridge Scheduler group for reminders."
   value       = module.scheduler.schedule_group_name
 }
+
+output "ops_dashboard_name" {
+  description = "CloudWatch operations dashboard."
+  value       = module.observability.dashboard_name
+}

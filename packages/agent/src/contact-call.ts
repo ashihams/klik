@@ -1,4 +1,5 @@
 import { toE164 } from "@klikn/shared";
+import { MemoryRateLimiter, type RateLimiter } from "./rate-limit.js";
 import { dialNumberTwiml, type TwilioPort } from "./twilio-port.js";
 
 export interface ContactDialerOptions {
@@ -6,15 +7,19 @@ export interface ContactDialerOptions {
   fromNumber: string;
   actionUrl: string;
   dailyLimit?: number;
+  rateLimiter?: RateLimiter;
+  timeZone?: string;
 }
 
 export class ContactDialer {
-  private readonly daily = new Map<string, number>();
+  private readonly daily: RateLimiter;
 
-  constructor(private readonly options: ContactDialerOptions) {}
+  constructor(private readonly options: ContactDialerOptions) {
+    this.daily = options.rateLimiter ?? new MemoryRateLimiter(options.timeZone ?? "Asia/Kolkata");
+  }
 
   async dial(userPhone: string, userCallSid: string, toNumber: string): Promise<void> {
-    this.assertDailyLimit(userPhone);
+    await this.assertDailyLimit(userPhone);
     const twiml = dialNumberTwiml(toE164(toNumber), this.options.actionUrl, 25);
     await this.options.twilio.updateCallTwiml(userCallSid, twiml);
   }
@@ -31,13 +36,7 @@ export class ContactDialer {
     }
   }
 
-  private assertDailyLimit(phone: string): void {
-    const key = `${phone}:${new Date().toISOString().slice(0, 10)}`;
-    const used = this.daily.get(key) ?? 0;
-    const limit = this.options.dailyLimit ?? 10;
-    if (used >= limit) {
-      throw new Error("daily outbound call limit reached");
-    }
-    this.daily.set(key, used + 1);
+  private async assertDailyLimit(phone: string): Promise<void> {
+    await this.daily.consume(phone, "outboundCalls", this.options.dailyLimit ?? 10);
   }
 }

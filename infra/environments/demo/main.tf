@@ -155,3 +155,19 @@ module "voice" {
     REMINDER_SCHEDULER_ROLE_ARN = module.scheduler.scheduler_role_arn
   }
 }
+
+module "observability" {
+  source = "../../modules/observability"
+
+  project                 = var.project
+  env                     = var.env
+  alert_email             = var.budget_alert_email
+  enable_alb              = var.enable_alb
+  voice_desired_count     = var.voice_desired_count
+  alb_arn_suffix          = module.voice.alb_arn_suffix
+  target_group_arn_suffix = module.voice.target_group_arn_suffix
+  cluster_name            = module.voice.cluster_name
+  service_name            = module.voice.service_name
+  dlq_name                = module.data.call_events_dlq_name
+  voice_log_group_name    = module.voice.log_group_name
+}

@@ -1,11 +1,13 @@
 import websocket from "@fastify/websocket";
 import {
+  activeCallsEmf,
   CallSession,
   ContactDialer,
   NavManager,
   ReminderManager,
   ReminderSession,
   VendorCheckManager,
+  type RateLimiter,
 } from "@klikn/agent";
 import { createMapsProvider, TranslateHelper, type MapsRuntime } from "@klikn/maps";
 import { createLogger, loadEnv, maskPhone } from "@klikn/shared";
@@ -20,6 +22,7 @@ import { echoMediaMessage, frameDelayMs, parseStreamMessage } from "./stream.js"
 import { TwilioRest } from "./twilio-rest.js";
 import { streamTwiml } from "./twiml.js";
 import { createNavStore } from "./nav-store.js";
+import { createRateLimiter } from "./rate-limit.js";
 import { createCallSessionStore, createReminderStore } from "./reminder-store.js";
 import { createSchedulePort } from "./schedule-client.js";
 import { completeReminderTask } from "./task-token.js";
@@ -33,10 +36,11 @@ export async function buildServer() {
   twilioAuthToken = await loadTwilioAuthToken();
   const accountSid = await loadTwilioAccountSid();
   const googleKey = await loadMapsGoogleKey();
-  const hub = createHub(env, accountSid, twilioAuthToken);
+  const rateLimiter = createRateLimiter(env.DEFAULT_TIMEZONE);
+  const hub = createHub(env, accountSid, twilioAuthToken, rateLimiter);
   const contacts = createContactStore();
   const pins = createPinStore();
-  const dialer = createDialer(env, accountSid, twilioAuthToken);
+  const dialer = createDialer(env, accountSid, twilioAuthToken, rateLimiter);
   const reminderStore = createReminderStore();
   const callSessions = createCallSessionStore();
   const reminders = new ReminderManager({
@@ -44,7 +48,9 @@ export async function buildServer() {
     schedules: createSchedulePort(),
     timeZone: env.DEFAULT_TIMEZONE,
     dailyLimit: env.DAILY_REMINDER_LIMIT,
+    rateLimiter,
   });
+  let activeCalls = 0;
   if (hub && env.CALL_EVENTS_QUEUE_URL && process.env.NODE_ENV !== "test") {
     startStatusConsumer(hub, env.CALL_EVENTS_QUEUE_URL, env.APP_REGION);
   }
@@ -94,6 +100,23 @@ export async function buildServer() {
     let vendorMedia: ((payload: string) => void) | undefined;
     let reminderMedia: ((payload: string) => void) | undefined;
     let pendingMedia: string[] = [];
+    let counted = false;
+
+    const emitActiveCalls = () => {
+      process.stdout.write(`${activeCallsEmf(activeCalls)}\n`);
+    };
+    const countCall = () => {
+      if (counted) return;
+      counted = true;
+      activeCalls += 1;
+      emitActiveCalls();
+    };
+    const releaseCall = () => {
+      if (!counted) return;
+      counted = false;
+      activeCalls = Math.max(0, activeCalls - 1);
+      emitActiveCalls();
+    };
 
     const flush = () => {
       const next = pending.shift();
@@ -121,6 +144,7 @@ export async function buildServer() {
         const reminderId = message.start?.customParameters?.reminderId;
         const callSid = message.start?.callSid ?? "";
         log.info({ from: from ? maskPhone(from) : "unknown", role }, "media stream started");
+        countCall();
         if (env.ECHO_MODE !== "1") {
           if (role === "reminder" && reminderId) {
             void startReminder(callSid, reminderId).catch((error: unknown) => {
@@ -154,7 +178,7 @@ export async function buildServer() {
             void startCall(from, callSid).catch((error: unknown) => {
               log.error(
                 { err: error instanceof Error ? error.message : "sonic start failed" },
-                "sonic session failed",
+                "Bedrock sonic session failed",
               );
             });
           }
@@ -201,6 +225,7 @@ export async function buildServer() {
         void call?.close();
         void vendorSession?.close();
         void reminderSession?.close();
+        releaseCall();
       }
     });
 
@@ -209,6 +234,7 @@ export async function buildServer() {
       void call?.close();
       void vendorSession?.close();
       void reminderSession?.close();
+      releaseCall();
     });
 
     async function startReminder(callSid: string, reminderId: string): Promise<void> {
@@ -311,6 +337,7 @@ function createDialer(
   env: ReturnType<typeof loadEnv>,
   accountSid: string | undefined,
   authToken: string | undefined,
+  rateLimiter: RateLimiter,
 ): ContactDialer | undefined {
   if (!accountSid || !authToken || !env.TWILIO_FROM_NUMBER || !env.PUBLIC_API_URL) {
     return undefined;
@@ -320,6 +347,8 @@ function createDialer(
     fromNumber: env.TWILIO_FROM_NUMBER,
     actionUrl: `${env.PUBLIC_API_URL}/twilio/voice`,
     dailyLimit: env.DAILY_OUTBOUND_CALL_LIMIT,
+    rateLimiter,
+    timeZone: env.DEFAULT_TIMEZONE,
   });
 }
 
@@ -327,6 +356,7 @@ function createHub(
   env: ReturnType<typeof loadEnv>,
   accountSid: string | undefined,
   authToken: string | undefined,
+  rateLimiter: RateLimiter,
 ): VendorHub | undefined {
   if (!accountSid || !authToken || !env.TWILIO_FROM_NUMBER || !env.PUBLIC_VOICE_WSS_URL) {
     return undefined;
@@ -341,6 +371,8 @@ function createHub(
     maxBridgeSeconds: env.DEMO_MAX_BRIDGE_SECONDS,
     vendorOverride: env.VENDOR_NUMBER_OVERRIDE,
     dailyLimit: env.DAILY_VENDOR_CHECK_LIMIT,
+    rateLimiter,
+    timeZone: env.DEFAULT_TIMEZONE,
     onFailed: async (check) => {
       await holder.hub?.users.get(check.userCallSid)?.speakNoAnswer();
     },

@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { SupportedLanguage } from "@klikn/shared";
+import { reminderOutcomeEmf } from "./metrics.js";
+import { MemoryRateLimiter, type RateLimiter } from "./rate-limit.js";
 import { transitionReminder } from "./reminder-fsm.js";
 import { parseReminderTime, scheduleAt, spokenWhen } from "./reminder-time.js";
 import type { ReminderRecord, ReminderStore, SchedulePort } from "./reminder-types.js";
@@ -9,12 +11,15 @@ export interface ReminderManagerOptions {
   schedules: SchedulePort;
   timeZone?: string;
   dailyLimit?: number;
+  rateLimiter?: RateLimiter;
 }
 
 export class ReminderManager {
-  private readonly daily = new Map<string, number>();
+  private readonly daily: RateLimiter;
 
-  constructor(private readonly options: ReminderManagerOptions) {}
+  constructor(private readonly options: ReminderManagerOptions) {
+    this.daily = options.rateLimiter ?? new MemoryRateLimiter(options.timeZone ?? "Asia/Kolkata");
+  }
 
   async propose(input: {
     phone: string;
@@ -39,7 +44,7 @@ export class ReminderManager {
     fireAtUtc: string;
     language: SupportedLanguage;
   }): Promise<ReminderRecord> {
-    this.assertDailyLimit(input.phone);
+    await this.assertDailyLimit(input.phone);
     const timeZone = this.options.timeZone ?? "Asia/Kolkata";
     const fireAt = new Date(input.fireAtUtc);
     const scheduleName = `r-${input.reminderId}`;
@@ -98,6 +103,7 @@ export class ReminderManager {
     reminder.status = transitionReminder(reminder.status, "confirm");
     reminder.taskToken = undefined;
     await this.options.store.put(reminder);
+    process.stdout.write(`${reminderOutcomeEmf(true)}\n`);
     return reminder;
   }
 
@@ -106,6 +112,7 @@ export class ReminderManager {
     reminder.status = transitionReminder(reminder.status, "fail");
     reminder.taskToken = undefined;
     await this.options.store.put(reminder);
+    process.stdout.write(`${reminderOutcomeEmf(false)}\n`);
     return reminder;
   }
 
@@ -133,11 +140,7 @@ export class ReminderManager {
     return reminder;
   }
 
-  private assertDailyLimit(phone: string): void {
-    const key = `${phone}:${new Date().toISOString().slice(0, 10)}`;
-    const used = this.daily.get(key) ?? 0;
-    const limit = this.options.dailyLimit ?? 10;
-    if (used >= limit) throw new Error("daily reminder limit reached");
-    this.daily.set(key, used + 1);
+  private async assertDailyLimit(phone: string): Promise<void> {
+    await this.daily.consume(phone, "reminders", this.options.dailyLimit ?? 10);
   }
 }

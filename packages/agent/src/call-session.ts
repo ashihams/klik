@@ -7,6 +7,7 @@ import type { ContactStore, UserPinStore } from "./contact-types.js";
 import { transition, type CallState } from "./fsm.js";
 import { turnLatencyEmf } from "./metrics.js";
 import { pinMatches } from "./pin.js";
+import { PIN_LOCKOUT_FAILURES } from "./pin-lock.js";
 import type { NavManager } from "./nav-manager.js";
 import type { ReminderManager } from "./reminder-manager.js";
 import { buildSystemPrompt, continueCue, goodbyeCue, greetingCue } from "./prompts.js";
@@ -204,11 +205,22 @@ export class CallSession {
     this.emergencyAfterPin = undefined;
     this.state = transition(this.state, "dtmf_done");
     if (!pending || !phone) return;
+    const timeZone = "Asia/Kolkata";
+    if (await this.options.pins?.isLocked(phone, timeZone)) {
+      await this.speak(t(this.options.language, "pinLocked"));
+      return;
+    }
     const pinHash = await this.options.pins?.getPinHash(phone);
     if (!pinHash || !pinMatches(phone, entered, pinHash)) {
+      const failures = (await this.options.pins?.recordFailure(phone, timeZone)) ?? 1;
+      if (failures >= PIN_LOCKOUT_FAILURES) {
+        await this.speak(t(this.options.language, "pinLocked"));
+        return;
+      }
       await this.speak(t(this.options.language, "pinRejected"));
       return;
     }
+    await this.options.pins?.resetFailures(phone);
     await this.placeEmergency(pending);
   }
 
@@ -249,6 +261,13 @@ export class CallSession {
         ? await this.options.pins?.getPinHash(this.options.phone)
         : undefined;
       if (pinHash) {
+        if (
+          this.options.phone &&
+          (await this.options.pins?.isLocked(this.options.phone, "Asia/Kolkata"))
+        ) {
+          await this.speak(t(this.options.language, "pinLocked"));
+          return;
+        }
         this.emergencyAfterPin = pending;
         this.state = "AWAIT_PIN";
         await this.speak(t(this.options.language, "enterPin"));
