@@ -154,7 +154,7 @@ The rules file is `.cursor/rules/klikn.mdc`. Do not duplicate edits there withou
 
 ### 6.4 Scripts
 
-`build-lambdas.sh`, `push-image.sh`, `set-secrets.sh`, `voice-up.sh`, `voice-down.sh` (set `voice_desired_count` via `terraform apply -var`), `kill-switch.sh`, `seed.ts`, `place-call.ts`, `text-chat.ts`, `maps-compare.ts`, `sonic-probe.ts`, `fire-reminder.ts`, `nav-sim.ts`, `rate-limit-check.ts`. Stage 9 `seed.ts` also writes a reminder.
+`build-lambdas.sh`, `push-image.sh`, `set-secrets.sh`, `voice-up.sh`, `voice-down.sh` (set `voice_desired_count` via `terraform apply -var`), `kill-switch.sh`, `seed.ts`, `place-call.ts`, `text-chat.ts`, `maps-compare.ts`, `sonic-probe.ts`, `fire-reminder.ts`, `nav-sim.ts`, `rate-limit-check.ts`, `demo-ready.ts`. Stage 9 `seed.ts` also writes a reminder.
 
 ### 6.5 Free-tier notes
 
@@ -376,7 +376,7 @@ Update after every stage. Do not start the next stage until the user approves th
 | 8 B navigation               | in progress | no                | Nav FSM, step condenser, polyline off-route check, nav tools, nav_sessions persistence, and nav-sim are written. Phone walk acceptance still needs maps credentials and a real call.                                                       |
 | 9 Profile setup              | in progress | n/a               | Seed script writes the demo user, contacts, and a reminder. The optional dashboard stays on the cut line. Apply still needs working AWS credentials.                                                                                       |
 | 10 Observability/security    | in progress | n/a               | Dashboard, alarms, DynamoDB daily counters, PIN lockout, Twilio signature checks, and IAM.md are written. Live dashboard and alarm acceptance still need AWS apply.                                                                        |
-| 11 Demo                      | todo        |                   |                                                                                                                                                                                                                                            |
+| 11 Demo                      | done        | no                | demo-ready seeds data and prints the phone checklist. README has setup, architecture, and the demo script. Real-phone acceptance still needs AWS credentials, a Twilio number, and a public WSS URL.                                       |
 
 ## 15. Risks
 

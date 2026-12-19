@@ -1,4 +1,4 @@
-.PHONY: build test lint tf-fmt tf-validate plan deploy destroy bootstrap
+.PHONY: build test lint tf-fmt tf-validate plan deploy destroy bootstrap demo-ready
 
 build:
 	npm run build
@@ -32,3 +32,7 @@ deploy:
 
 destroy:
 	terraform -chdir=infra/environments/demo destroy
+
+demo-ready:
+	npm run build
+	node scripts/demo-ready.mjs

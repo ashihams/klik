@@ -2,24 +2,236 @@
 
 Voice assistant for feature phones. A person calls a normal phone number and talks in Hindi. There is no smartphone, no GPS, and no app.
 
-Build spec: [docs/SPEC.md](docs/SPEC.md). Product notes from the earlier one-pager are in `klik spec.pdf`. Where they disagree, `docs/SPEC.md` wins.
+Build spec: [docs/SPEC.md](docs/SPEC.md). IAM roles: [docs/IAM.md](docs/IAM.md). Product notes from the earlier one-pager are in `klik spec.pdf`. Where they disagree, `docs/SPEC.md` wins.
 
-Stages 0 through 10 are written. None of them have been applied. AWS credentials on this machine were rejected, so the state bucket, VPC, tables, parameters, budget, voice service, and API do not exist yet. The Twilio account has no incoming phone number, so the real-phone tests cannot run yet.
+Stages 0 through 11 are written. AWS on this machine still rejects the current access key (`InvalidClientTokenId`), so nothing has been applied. The Twilio account is a trial account with **zero incoming numbers**, so a real keypad-phone call cannot run yet. Tag `v1-demo` only after that phone checklist passes.
 
-After credentials work:
+## Architecture
+
+```mermaid
+flowchart LR
+  Phone[Feature phone] --> Twilio[Twilio Voice]
+  Twilio -->|POST /twilio/voice| Api[API Gateway + Lambda]
+  Api -->|TwiML Stream| Voice[ECS Fargate voice server]
+  Voice -->|WSS /media| Twilio
+  Voice --> Sonic[Amazon Nova 2 Sonic]
+  Voice --> Maps[Amazon Location]
+  Voice --> DDB[DynamoDB]
+  Voice --> Sched[EventBridge Scheduler]
+  Sched --> Worker[Reminder worker]
+  Worker --> Sfn[Step Functions retry]
+  Worker --> Twilio
+  Twilio -->|POST /twilio/status| Api
+  Voice --> CW[CloudWatch dashboard and alarms]
+```
+
+## AWS services
+
+| Service                                 | Use                                                            |
+| --------------------------------------- | -------------------------------------------------------------- |
+| Amazon Nova 2 Sonic on Bedrock          | Hindi speech-to-speech, default voice `kiara`                  |
+| Amazon Location geo-places / geo-routes | Place search and walking routes                                |
+| Amazon Translate                        | Place and route text into Hindi                                |
+| DynamoDB                                | Users, contacts, reminders, calls, vendor checks, nav sessions |
+| ECS Fargate + ECR                       | Voice WebSocket server                                         |
+| ALB + ACM                               | Public WSS when `enable_alb` is true                           |
+| API Gateway + Lambda                    | Twilio voice and status webhooks                               |
+| EventBridge Scheduler                   | One-time reminder schedules                                    |
+| Step Functions                          | Reminder retry, one retry, then SMS                            |
+| SQS                                     | Call status events and DLQ                                     |
+| SSM Parameter Store                     | Config strings and Twilio SecureStrings                        |
+| CloudWatch                              | Logs, dashboard `klikn-demo-ops`, alarms                       |
+| AWS Budgets                             | Monthly cost alarm                                             |
+
+## Setup
+
+Do these in order. Stop at the first step that fails.
+
+### 1. Local tools
+
+Install Node 20+, npm, Terraform >= 1.10, AWS CLI, Docker, and optionally `make`, `tflint`, and ngrok.
+
+```bash
+npm install
+npm run build
+npm test
+```
+
+Copy `.env.example` to `.env`. Git ignores `.env`. Put Twilio values there. Never commit secrets.
+
+### 2. AWS credentials
+
+The current machine credentials are invalid. Create a new access key in IAM, then:
+
+```bash
+aws configure
+aws sts get-caller-identity
+```
+
+`get-caller-identity` must print your account. Until it does, skip every Terraform apply.
+
+Enable Amazon Nova 2 Sonic in the Bedrock console for `ap-northeast-1` if the region still asks for model access. That console check is the one manual AWS step.
+
+### 3. Bootstrap the state bucket
 
 ```bash
 terraform -chdir=infra/bootstrap init
 terraform -chdir=infra/bootstrap apply
+terraform -chdir=infra/bootstrap output
 ```
 
-Copy the `state_bucket_name` output into `infra/environments/demo/backend.tf`, then `terraform -chdir=infra/environments/demo init`.
+Copy `state_bucket_name` into `bucket` in `infra/environments/demo/backend.tf`.
 
-Copy `infra/environments/demo/terraform.tfvars.example` to `terraform.tfvars` in that same directory and set `budget_alert_email` before `terraform apply`.
+### 4. Demo Terraform
 
-Twilio credentials live in a local `.env` file, which git ignores. Copy `.env.example` if you need to recreate it. After the SSM parameters exist, `scripts/set-secrets.sh` reads `.env` and writes the Twilio account SID and auth token to Parameter Store. The script does not print secret values. Google values stay optional.
+On Windows PowerShell:
 
-## Stage 2 local echo
+```powershell
+Copy-Item infra\environments\demo\terraform.tfvars.example infra\environments\demo\terraform.tfvars
+```
+
+On Git Bash or WSL:
+
+```bash
+cp infra/environments/demo/terraform.tfvars.example infra/environments/demo/terraform.tfvars
+```
+
+Edit `terraform.tfvars`:
+
+- `owner` = your name
+- `budget_alert_email` = your email
+- `default_city` and `default_area` = the demo city, for example Jaipur / Malviya Nagar
+- leave `voice_desired_count = 0` until the image exists
+- leave `enable_alb = false` if you will use ngrok
+- set `twilio_from_number` after you buy a Twilio number
+- set `vendor_number_override` to your test phone so vendor checks never dial a real shop
+
+```bash
+terraform -chdir=infra/environments/demo init
+node scripts/build-lambdas.mjs
+terraform -chdir=infra/environments/demo apply
+```
+
+Confirm the SNS alarm email and the budget emails.
+
+### 5. Secrets
+
+`.env` must contain `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN`. The `.sh` scripts need Git Bash or WSL. Then:
+
+```bash
+sh scripts/set-secrets.sh
+```
+
+The script writes SSM SecureStrings and does not print secret values.
+
+### 6. Twilio
+
+1. Buy or claim a voice number. Trial accounts must verify every test phone.
+2. Enable India in Voice Geographic Permissions.
+3. Set the number voice webhook to `POST <api_url>/twilio/voice`.
+4. Set the status callback to `POST <api_url>/twilio/status`.
+5. Put the number in `.env` as `TWILIO_FROM_NUMBER` and in `terraform.tfvars` as `twilio_from_number`, then apply again.
+6. Keep an Exotel account ready as a backup.
+
+Check the account without printing secrets:
+
+```bash
+node scripts/check-twilio.mjs
+```
+
+### 7. Public voice URL
+
+**ngrok path (`enable_alb = false`):**
+
+1. Build the voice image or run the server locally on port 8080.
+2. `ngrok http 8080`
+3. Set `PUBLIC_API_URL` to the API Gateway URL, or to ngrok if the webhook is local.
+4. Set `PUBLIC_VOICE_WSS_URL` to `wss://<ngrok-host>/media`.
+5. For a local echo test only: `ECHO_MODE=1` and `node scripts/echo-local.mjs`.
+
+**ALB path:** set `enable_alb = true` and `domain_name`, apply, then create the ACM DNS records from the Terraform output.
+
+### 8. Start voice and seed
+
+```bash
+sh scripts/voice-up.sh
+```
+
+Fill `.env` with:
+
+- `SEED_USER_PHONE` = the caller's phone
+- `SEED_DAUGHTER_PHONE`
+- `SEED_EMERGENCY_PHONE`
+- `SEED_PIN` optional
+- `DEFAULT_CITY` / `DEFAULT_AREA`
+- table names and reminder ARNs from `terraform output`
+
+```bash
+npx tsx scripts/demo-ready.ts
+```
+
+`make demo-ready` runs the same script. It seeds the demo user, contacts, and reminder when AWS and tables are ready, then prints the section 12 phone checklist. If `make` is missing on Windows, use `npx tsx scripts/demo-ready.ts`.
+
+### 9. Probe Sonic before the phone gate
+
+```bash
+npx tsx scripts/sonic-probe.ts path/to/clip.wav
+```
+
+Needs Bedrock access and `SONIC_VOICE_ID=kiara`. If Hindi on a real 8 kHz call is unusable, stop and switch to the Stage 3B fallback before the demo.
+
+### 10. Maps compare
+
+```bash
+npx tsx scripts/maps-compare.ts
+```
+
+Keep Amazon Location when 8 of 10 fixture queries resolve.
+
+## Demo script
+
+Use your own verified phones. Do not call real shops.
+
+1. Call the Twilio number from the seeded user phone. Expect a Hindi greeting and “press 9 to repeat”.
+2. Ask for a nearby plumber. Confirm the shop with 1. After the summary, press 1 to bridge, or 2 for the next shop.
+3. Say “meri beti ko phone lagao”. Press 1 to call, or 2 for the next match.
+4. Press 0 for emergency. Confirm with 1. Enter the PIN if one is set.
+5. Create a reminder, confirm with 1, then wait for the outbound call. Press 1 when done or 2 to snooze.
+6. Ask for walking directions. Confirm destination and landmark with 1. Ask for the next step. Press 9 to repeat.
+7. Open CloudWatch dashboard `klikn-demo-ops` during a call.
+8. Record the demo video from a real keypad phone.
+
+Local checks that do not need a phone:
+
+```bash
+npx tsx scripts/nav-sim.ts
+npx tsx scripts/rate-limit-check.ts
+npx tsx scripts/fire-reminder.ts +91XXXXXXXXXX seed-reminder
+```
+
+## After judging
+
+```bash
+sh scripts/voice-down.sh
+terraform -chdir=infra/environments/demo destroy
+terraform -chdir=infra/bootstrap destroy
+```
+
+Tag `v1-demo` only after the phone checklist passes.
+
+## Limitations and roadmap
+
+- Automated calls to real businesses are a compliance problem in India. The demo uses your own test phones.
+- Twilio trial plays a trial message and only calls verified numbers.
+- No call recording. Transcripts are not stored.
+- Dashboard, Google Calendar, and People sync stayed on the cut line. Profile setup is `scripts/seed.ts`.
+- Roadmap: India outbound-call compliance, more languages, transit directions.
+
+## Stage notes
+
+The sections below are the stage-by-stage run commands. Use Setup above for a first deploy.
+
+### Stage 2 local echo
 
 `enable_alb` defaults to false. For the ngrok fallback:
 
@@ -29,78 +241,26 @@ Twilio credentials live in a local `.env` file, which git ignores. Copy `.env.ex
 4. Set `ECHO_MODE=1` and run `node scripts/echo-local.mjs`.
 5. Point the Twilio voice webhook at `$PUBLIC_API_URL/twilio/voice`.
 
-## Stage 3 Sonic probe
-
-`scripts/sonic-probe.ts` streams a 16-bit mono WAV to Nova 2 Sonic and prints transcripts plus output audio length. It needs working AWS credentials, Bedrock model access, and `SONIC_VOICE_ID` (default demo voice `kiara`).
-
-```bash
-npx tsx scripts/sonic-probe.ts path/to/clip.wav
-```
+### Stage 3 Sonic probe
 
 With `ECHO_MODE=0`, the voice server opens one Sonic session per call, speaks the i18n greeting, resamples Twilio 8 kHz mu-law to 16 kHz PCM, and plays 24 kHz Sonic audio back as 20 ms mu-law frames. Barge-in sends Twilio `clear`. Press 9 to repeat. Sessions rotate before the 8-minute Bedrock limit.
 
-## Stage 4 maps compare
+### Stage 5 vendor call
 
-Set `DEFAULT_CITY` and `DEFAULT_AREA`, then:
+A user call can propose a shop check. The server dials only after DTMF 1. After the summary, DTMF 1 bridges both legs for at most `DEMO_MAX_BRIDGE_SECONDS`.
 
-```bash
-npx tsx scripts/maps-compare.ts
-```
+### Stage 6 contacts and emergency
 
-The script runs 10 fixture queries against Amazon Location and, if `MAPS_GOOGLE_KEY` is set, Google. Pick Amazon Location when 8 of 10 queries resolve. Place search uses the caller profile city and area when a users row exists, otherwise the default city and area. Results are cached in process memory for 24 hours. The Stage 1 decision left out the DynamoDB cache table.
+`find_contact` matches name, Devanagari alias, and relation words such as beti. `call_contact` dials only after DTMF 1. Press 0 for emergency.
 
-## Stage 5 vendor call
+### Stage 7 reminders
 
-Set `TWILIO_FROM_NUMBER` to the Twilio number in E.164. For a safe demo, set `VENDOR_NUMBER_OVERRIDE` to your test phone. After the voice server is reachable:
+`create_reminder` writes the row and the one-time schedule only after DTMF 1. On the reminder call, press 1 when done or 2 to snooze 10 minutes.
 
-```bash
-npx tsx scripts/place-call.ts +91XXXXXXXXXX
-```
+### Stage 8 walking directions
 
-A user call can propose a shop check. The server dials only after DTMF 1. The vendor leg uses a second Sonic session. After the summary, DTMF 1 bridges both legs into conference `check-<checkId>` for at most `DEMO_MAX_BRIDGE_SECONDS`. Point the Twilio status callback at `/twilio/status`.
+Confirm destination and landmark with DTMF 1. Steps stay under 15 words. Off-route is `NAV_OFF_ROUTE_METERS` (default 150).
 
-## Stage 6 contacts and emergency
+### Stage 10 limits
 
-Set `TABLE_USERS`, `TABLE_CONTACTS`, `TABLE_REMINDERS`, `SEED_USER_PHONE`, `SEED_DAUGHTER_PHONE`, and `SEED_EMERGENCY_PHONE`. Optional `SEED_PIN` is stored only as `pinHash`.
-
-```bash
-npx tsx scripts/seed.ts
-```
-
-`find_contact` matches name, Devanagari alias, and relation words such as beti. `call_contact` dials only after DTMF 1. Press 2 for the next match. Press 0 for the emergency shortcut: confirm with 1, enter the PIN if one is set, call the emergency contact, send a best-effort SMS, and hear 112.
-
-## Stage 7 reminders
-
-`create_reminder` reads the text and time back. The row and the EventBridge one-time schedule are written only after DTMF 1. The schedule group is `klikn-reminders`. At fire time the reminder worker starts the retry state machine: call, wait 60 seconds, one retry after 300 seconds, then SMS. On the reminder call, press 1 when done or 2 to snooze 10 minutes.
-
-```bash
-npx tsx scripts/fire-reminder.ts +91XXXXXXXXXX <reminderId>
-```
-
-The script needs `REMINDER_STATE_MACHINE_ARN` from the demo Terraform output.
-
-## Stage 8 walking directions
-
-`set_destination` looks up a place. Confirm with DTMF 1, or press 2 for the next match. Then `set_location` re-anchors from a landmark. Steps stay under 15 words. If the new landmark is more than `NAV_OFF_ROUTE_METERS` (default 150) from the route line, the walking route is recomputed. `next_step` advances after the caller says they reached the step.
-
-```bash
-npx tsx scripts/nav-sim.ts
-```
-
-The sim walks three landmarks, including one ambiguous landmark and one wrong-match correction.
-
-## Stage 9 profile seed
-
-`scripts/seed.ts` writes the demo user (language, city, area, PIN hash), daughter and emergency contacts, and one reminder for the next day. If the reminder schedule environment variables are set, it also creates the one-time EventBridge schedule. The dashboard stays optional and is not part of this stage.
-
-## Stage 10 observability and limits
-
-CloudWatch dashboard `klikn-demo-ops` shows active calls, turn latency, vendor-check outcomes, reminder success, and Fargate CPU and memory. Alarms email the budget address. Daily vendor-check, reminder, and outbound-call limits use atomic counters on the users row. Three wrong PINs lock emergency calling for the rest of the day. Twilio webhooks still require a valid signature. Role policies are listed in [docs/IAM.md](docs/IAM.md). Calls are not recorded and transcripts are not stored.
-
-```bash
-npx tsx scripts/rate-limit-check.ts
-```
-
-The script allows five vendor checks and blocks the sixth.
-
-`make deploy` runs `node scripts/build-lambdas.mjs`, then `terraform apply`. The voice image push is a `terraform_data` local-exec of `scripts/push-image.sh`, triggered by `image_tag`.
+Daily vendor-check, reminder, and outbound-call limits use atomic counters on the users row. Three wrong PINs lock emergency calling for the rest of the day. Twilio webhooks require a valid signature.

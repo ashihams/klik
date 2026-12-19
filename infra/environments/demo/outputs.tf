@@ -63,6 +63,11 @@ output "voice_webhook_url" {
   value       = module.api.voice_webhook_url
 }
 
+output "status_webhook_url" {
+  description = "Twilio status callback webhook."
+  value       = "${module.api.api_url}/twilio/status"
+}
+
 output "voice_wss_url" {
   description = "Public media stream URL when the ALB and domain are enabled."
   value       = module.voice.voice_wss_url
@@ -81,6 +86,16 @@ output "reminder_state_machine_arn" {
 output "reminder_schedule_group" {
   description = "EventBridge Scheduler group for reminders."
   value       = module.scheduler.schedule_group_name
+}
+
+output "reminder_worker_arn" {
+  description = "Reminder worker Lambda ARN."
+  value       = module.scheduler.worker_arn
+}
+
+output "reminder_scheduler_role_arn" {
+  description = "Role EventBridge Scheduler assumes to invoke the reminder worker."
+  value       = module.scheduler.scheduler_role_arn
 }
 
 output "ops_dashboard_name" {
