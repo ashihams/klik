@@ -1,0 +1,37 @@
+import { mkdirSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const out = path.join(root, "dist", "lambdas");
+mkdirSync(out, { recursive: true });
+
+function run(command, args) {
+  const result = spawnSync(command, args, { cwd: root, stdio: "inherit", shell: true });
+  if (result.status !== 0) {
+    process.exit(result.status ?? 1);
+  }
+}
+
+function bundle(name, entry) {
+  const work = path.join(out, name);
+  rmSync(work, { recursive: true, force: true });
+  mkdirSync(work, { recursive: true });
+  run("npx", [
+    "esbuild",
+    entry,
+    "--bundle",
+    "--platform=node",
+    "--target=node20",
+    "--format=cjs",
+    `--outfile=${path.join(work, `${name}.js`)}`,
+  ]);
+  run("node", [path.join(root, "scripts", "zip-dir.mjs"), work, path.join(out, `${name}.zip`)]);
+}
+
+bundle("twilio-voice", path.join(root, "services", "api", "src", "twilio-voice.ts"));
+bundle("twilio-status", path.join(root, "services", "api", "src", "twilio-status.ts"));
+console.log(
+  `Wrote ${path.join(out, "twilio-voice.zip")} and ${path.join(out, "twilio-status.zip")}`,
+);

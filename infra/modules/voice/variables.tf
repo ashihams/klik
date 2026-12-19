@@ -1,5 +1,5 @@
 variable "project" {
-  description = "Project tag."
+  description = "Project tag and name prefix."
   type        = string
   default     = "klikn"
 }
@@ -11,13 +11,73 @@ variable "env" {
 }
 
 variable "tags" {
-  description = "Extra tags merged onto resources when this module is implemented."
+  description = "Extra tags."
   type        = map(string)
   default     = {}
 }
 
 variable "voice_desired_count" {
-  description = "Fargate desired count. The ECS service is created in Stage 2. Default 0."
+  description = "Fargate desired count. Default 0 so the service stays off outside a test."
   type        = number
   default     = 0
+}
+
+variable "image_tag" {
+  description = "ECR image tag. Changing it rebuilds and pushes the voice image."
+  type        = string
+  default     = "stage2"
+}
+
+variable "enable_alb" {
+  description = "Create the public ALB and ACM certificate. Leave false when using ngrok."
+  type        = bool
+  default     = false
+}
+
+variable "domain_name" {
+  description = "DNS name for the voice ALB certificate. Required when enable_alb is true."
+  type        = string
+  default     = ""
+}
+
+variable "route53_zone_id" {
+  description = "Optional Route 53 zone for ACM DNS validation."
+  type        = string
+  default     = ""
+}
+
+variable "vpc_id" {
+  description = "VPC id."
+  type        = string
+}
+
+variable "public_subnet_ids" {
+  description = "Public subnet ids."
+  type        = list(string)
+}
+
+variable "alb_security_group_id" {
+  description = "ALB security group id."
+  type        = string
+}
+
+variable "task_security_group_id" {
+  description = "Task security group id."
+  type        = string
+}
+
+variable "app_region" {
+  description = "Region for logs and the task environment."
+  type        = string
+}
+
+variable "read_parameters_policy_arn" {
+  description = "IAM policy that can read /klikn/*."
+  type        = string
+}
+
+variable "container_environment" {
+  description = "Non-secret environment variables for the voice task."
+  type        = map(string)
+  default     = {}
 }

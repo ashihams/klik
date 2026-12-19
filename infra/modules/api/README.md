@@ -1,5 +1,7 @@
 # api
 
-Stage 2. HTTP API and the Twilio webhook Lambdas.
+Stage 2. HTTP API with `POST /twilio/voice` and `POST /twilio/status`.
 
-Stage 0 leaves this module empty so `terraform validate` can see the layout. Resources are added in the stage named above.
+The default stage throttles at 20 requests per second with a burst of 40. Lambdas are Node.js 20, 256 MB, and 10 seconds. Their environment holds the SSM parameter name for the Twilio auth token, not the token itself. Log retention is 3 days.
+
+`terraform plan` needs the zip files from `scripts/build-lambdas.sh`.

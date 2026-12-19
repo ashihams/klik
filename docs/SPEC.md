@@ -363,20 +363,20 @@ Never cut: Stages 2, 3, 5 and the DTMF confirmation rules.
 
 Update after every stage. Do not start the next stage until the user approves the current one.
 
-| Stage                        | Status      | Real-phone tested | Notes                                                                                                          |
-| ---------------------------- | ----------- | ----------------- | -------------------------------------------------------------------------------------------------------------- |
-| 0 Scaffold + bootstrap       | in progress | n/a               | Local checks passed. State bucket apply is blocked until AWS credentials work.                                 |
-| 1 Network/data/params/budget | in progress | n/a               | Seven tables, no cache table. Every table and GSI is 5/5 (45/45). Apply is blocked until AWS credentials work. |
-| 2 Telephony echo             | todo        |                   |                                                                                                                |
-| 3 Sonic Hindi (gate)         | todo        |                   |                                                                                                                |
-| 4 Maps                       | todo        |                   |                                                                                                                |
-| 5 A vendor check + bridge    | todo        |                   |                                                                                                                |
-| 6 D contacts + emergency     | todo        |                   |                                                                                                                |
-| 7 C reminders                | todo        |                   |                                                                                                                |
-| 8 B navigation               | todo        |                   |                                                                                                                |
-| 9 Profile setup              | todo        | n/a               |                                                                                                                |
-| 10 Observability/security    | todo        | n/a               |                                                                                                                |
-| 11 Demo                      | todo        |                   |                                                                                                                |
+| Stage                        | Status      | Real-phone tested | Notes                                                                                                                                                 |
+| ---------------------------- | ----------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0 Scaffold + bootstrap       | in progress | n/a               | Local checks passed. State bucket apply is blocked until AWS credentials work.                                                                        |
+| 1 Network/data/params/budget | in progress | n/a               | Seven tables, no cache table. Every table and GSI is 5/5 (45/45). Apply is blocked until AWS credentials work.                                        |
+| 2 Telephony echo             | in progress | no                | Codec, echo server, Twilio Lambdas, voice/api Terraform, and Dockerfile are written. Apply, a Twilio number, and a real-phone call are still blocked. |
+| 3 Sonic Hindi (gate)         | todo        |                   |                                                                                                                                                       |
+| 4 Maps                       | todo        |                   |                                                                                                                                                       |
+| 5 A vendor check + bridge    | todo        |                   |                                                                                                                                                       |
+| 6 D contacts + emergency     | todo        |                   |                                                                                                                                                       |
+| 7 C reminders                | todo        |                   |                                                                                                                                                       |
+| 8 B navigation               | todo        |                   |                                                                                                                                                       |
+| 9 Profile setup              | todo        | n/a               |                                                                                                                                                       |
+| 10 Observability/security    | todo        | n/a               |                                                                                                                                                       |
+| 11 Demo                      | todo        |                   |                                                                                                                                                       |
 
 ## 15. Risks
 

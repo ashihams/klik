@@ -52,3 +52,23 @@ output "voice_desired_count" {
   description = "Voice desired count passed through for the Stage 2 service."
   value       = module.voice.voice_desired_count
 }
+
+output "api_url" {
+  description = "HTTP API base URL."
+  value       = module.api.api_url
+}
+
+output "voice_webhook_url" {
+  description = "Twilio incoming voice webhook."
+  value       = module.api.voice_webhook_url
+}
+
+output "voice_wss_url" {
+  description = "Public media stream URL when the ALB and domain are enabled."
+  value       = module.voice.voice_wss_url
+}
+
+output "ecr_repository_url" {
+  description = "Voice image repository URL."
+  value       = module.voice.ecr_repository_url
+}

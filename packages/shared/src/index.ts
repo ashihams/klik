@@ -5,3 +5,5 @@ export type { AssistantGender, LanguageConfig, SupportedLanguage } from "./langu
 export { createLogger } from "./logger.js";
 export type { LoggerOptions } from "./logger.js";
 export { InvalidPhoneError, isE164, maskPhone, maskPhonesInText, toE164 } from "./phone.js";
+export { withRetry } from "./retry.js";
+export type { RetryOptions } from "./retry.js";
