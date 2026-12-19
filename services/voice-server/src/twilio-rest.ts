@@ -1,6 +1,11 @@
 import { withRetry } from "@klikn/shared";
 import twilio from "twilio";
-import { vendorStreamTwiml, type CreateVendorCallInput, type TwilioPort } from "@klikn/agent";
+import {
+  vendorStreamTwiml,
+  type CreateVendorCallInput,
+  type SendSmsInput,
+  type TwilioPort,
+} from "@klikn/agent";
 
 export class TwilioRest implements TwilioPort {
   private readonly client: ReturnType<typeof twilio>;
@@ -38,5 +43,17 @@ export class TwilioRest implements TwilioPort {
       timeoutMs: 8000,
       retries: 2,
     });
+  }
+
+  async sendSms(input: SendSmsInput): Promise<void> {
+    await withRetry(
+      () =>
+        this.client.messages.create({
+          to: input.to,
+          from: input.from,
+          body: input.body,
+        }),
+      { timeoutMs: 8000, retries: 2 },
+    );
   }
 }

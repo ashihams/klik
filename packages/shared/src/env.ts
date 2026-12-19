@@ -32,6 +32,7 @@ export const envSchema = z.object({
   VENDOR_NUMBER_OVERRIDE: z.string().optional(),
   TWILIO_FROM_NUMBER: z.string().optional(),
   DAILY_VENDOR_CHECK_LIMIT: positiveIntFromEnv(5),
+  DAILY_OUTBOUND_CALL_LIMIT: positiveIntFromEnv(10),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

@@ -1,8 +1,12 @@
 import type { MapsRuntime } from "@klikn/maps";
-import { createLogger, t, type SupportedLanguage } from "@klikn/shared";
+import { createLogger, t, tf, type SupportedLanguage } from "@klikn/shared";
 import { sonicPcmToTwilioFrames, twilioMulawToSonicPcm } from "./audio.js";
+import { primaryEmergency } from "./contact-match.js";
+import type { ContactDialer } from "./contact-call.js";
+import type { ContactStore, UserPinStore } from "./contact-types.js";
 import { transition, type CallState } from "./fsm.js";
 import { turnLatencyEmf } from "./metrics.js";
+import { pinMatches } from "./pin.js";
 import { buildSystemPrompt, continueCue, goodbyeCue, greetingCue } from "./prompts.js";
 import { SonicSession } from "./sonic-session.js";
 import { vendorSummaryText } from "./summary.js";
@@ -19,6 +23,9 @@ export interface CallSessionOptions {
   voiceId: string;
   maps?: MapsRuntime;
   vendor?: VendorCheckManager;
+  contacts?: ContactStore;
+  pins?: UserPinStore;
+  dialer?: ContactDialer;
   phone?: string;
   userCallSid?: string;
   sendJson: (payload: unknown) => void;
@@ -37,14 +44,18 @@ export class CallSession {
   private rotating = false;
   private closed = false;
   private pending: PendingAction | undefined;
+  private pinDigits = "";
+  private emergencyAfterPin: Extract<PendingAction, { type: "emergency" }> | undefined;
   private readonly tools: ToolRuntime;
 
   constructor(private readonly options: CallSessionOptions) {
     this.tools = {
       maps: options.maps,
       vendor: options.vendor,
+      contacts: options.contacts,
       phone: options.phone,
       userCallSid: options.userCallSid,
+      language: options.language,
     };
   }
 
@@ -61,6 +72,14 @@ export class CallSession {
   }
 
   async onDtmf(digit: string): Promise<void> {
+    if (digit === "0") {
+      await this.startEmergency();
+      return;
+    }
+    if (this.state === "AWAIT_PIN") {
+      await this.collectPin(digit);
+      return;
+    }
     if (this.pending && (digit === "1" || digit === "2")) {
       await this.resolvePending(digit === "1");
       return;
@@ -129,11 +148,111 @@ export class CallSession {
     await this.sonic?.close();
   }
 
+  private async startEmergency(): Promise<void> {
+    this.clearPlayback();
+    this.stopHold();
+    this.pending = undefined;
+    this.pinDigits = "";
+    this.emergencyAfterPin = undefined;
+    if (!this.options.contacts || !this.options.phone) {
+      await this.speak(t(this.options.language, "noEmergencyContact"));
+      await this.speak(t(this.options.language, "offer112"));
+      return;
+    }
+    const contact = primaryEmergency(await this.options.contacts.list(this.options.phone));
+    if (!contact) {
+      await this.speak(t(this.options.language, "noEmergencyContact"));
+      await this.speak(t(this.options.language, "offer112"));
+      this.state = "LISTENING";
+      return;
+    }
+    this.pending = {
+      type: "emergency",
+      contactId: contact.contactId,
+      number: contact.number,
+      name: contact.name,
+      promptKey: "confirmEmergency",
+    };
+    this.state = "AWAIT_DTMF";
+    await this.speak(t(this.options.language, "confirmEmergency"));
+    await this.speak(t(this.options.language, "offer112"));
+  }
+
+  private async collectPin(digit: string): Promise<void> {
+    if (digit === "#") {
+      await this.finishPin();
+      return;
+    }
+    if (!/^\d$/.test(digit)) return;
+    this.pinDigits += digit;
+    if (this.pinDigits.length >= 8) {
+      await this.finishPin();
+    }
+  }
+
+  private async finishPin(): Promise<void> {
+    const pending = this.emergencyAfterPin;
+    const phone = this.options.phone;
+    const entered = this.pinDigits;
+    this.pinDigits = "";
+    this.emergencyAfterPin = undefined;
+    this.state = transition(this.state, "dtmf_done");
+    if (!pending || !phone) return;
+    const pinHash = await this.options.pins?.getPinHash(phone);
+    if (!pinHash || !pinMatches(phone, entered, pinHash)) {
+      await this.speak(t(this.options.language, "pinRejected"));
+      return;
+    }
+    await this.placeEmergency(pending);
+  }
+
   private async resolvePending(accepted: boolean): Promise<void> {
     const pending = this.pending;
     this.pending = undefined;
-    if (!pending || !this.options.vendor) return;
+    if (!pending) return;
     this.state = transition(this.state, "dtmf_done");
+
+    if (pending.type === "call_contact") {
+      if (!accepted) {
+        const nextIndex = pending.index + 1;
+        const next = pending.candidates[nextIndex];
+        if (!next) {
+          await this.speak(t(this.options.language, "contactDeclined"));
+          return;
+        }
+        this.pending = {
+          ...pending,
+          contactId: next.contactId,
+          index: nextIndex,
+          promptVars: { name: next.name },
+        };
+        this.state = "AWAIT_DTMF";
+        await this.speak(tf(this.options.language, "nextContact", { name: next.name }));
+        return;
+      }
+      await this.dialContact(pending.candidates[pending.index]?.number ?? "");
+      return;
+    }
+
+    if (pending.type === "emergency") {
+      if (!accepted) {
+        await this.speak(t(this.options.language, "contactDeclined"));
+        return;
+      }
+      const pinHash = this.options.phone
+        ? await this.options.pins?.getPinHash(this.options.phone)
+        : undefined;
+      if (pinHash) {
+        this.emergencyAfterPin = pending;
+        this.state = "AWAIT_PIN";
+        await this.speak(t(this.options.language, "enterPin"));
+        return;
+      }
+      await this.placeEmergency(pending);
+      return;
+    }
+
+    if (!this.options.vendor) return;
     if (pending.type === "propose_vendor_check") {
       if (!accepted) {
         await this.options.vendor.decline(pending.checkId);
@@ -168,6 +287,34 @@ export class CallSession {
     } catch {
       await this.speakNoAnswer();
     }
+  }
+
+  private async dialContact(number: string): Promise<void> {
+    if (!this.options.dialer || !this.options.phone || !this.options.userCallSid || !number) {
+      await this.speak(t(this.options.language, "contactDeclined"));
+      return;
+    }
+    try {
+      await this.speak(t(this.options.language, "connectingContact"));
+      await this.options.dialer.dial(this.options.phone, this.options.userCallSid, number);
+    } catch (error) {
+      if (error instanceof Error && error.message === "daily outbound call limit reached") {
+        await this.speak(t(this.options.language, "dailyCallLimit"));
+        return;
+      }
+      throw error;
+    }
+  }
+
+  private async placeEmergency(
+    pending: Extract<PendingAction, { type: "emergency" }>,
+  ): Promise<void> {
+    await this.options.dialer?.smsEmergency(
+      pending.number,
+      t(this.options.language, "emergencySms"),
+    );
+    await this.dialContact(pending.number);
+    await this.speak(t(this.options.language, "offer112"));
   }
 
   private async speak(text: string): Promise<void> {
@@ -291,9 +438,13 @@ export class CallSession {
     ) {
       const pending = (result as { pendingAction: PendingAction }).pendingAction;
       this.pending = pending;
-      this.checkId = pending.checkId;
+      if ("checkId" in pending) this.checkId = pending.checkId;
       this.state = "AWAIT_DTMF";
-      await this.speak(t(this.options.language, pending.promptKey));
+      const prompt =
+        "promptVars" in pending
+          ? tf(this.options.language, pending.promptKey, pending.promptVars)
+          : t(this.options.language, pending.promptKey);
+      await this.speak(prompt);
     }
     if (
       typeof result === "object" &&
@@ -302,6 +453,27 @@ export class CallSession {
       (result as { error?: string }).error === "daily vendor check limit reached"
     ) {
       await this.speak(t(this.options.language, "dailyLimit"));
+    }
+    if (
+      typeof result === "object" &&
+      result !== null &&
+      "error" in result &&
+      (result as { error?: string }).error === "no emergency contact"
+    ) {
+      await this.speak(t(this.options.language, "noEmergencyContact"));
+      await this.speak(t(this.options.language, "offer112"));
+    }
+    if (name === "find_contact" && ok) {
+      const matches =
+        typeof result === "object" &&
+        result !== null &&
+        "matches" in result &&
+        Array.isArray((result as { matches?: unknown }).matches)
+          ? ((result as { matches: Array<{ name: string }> }).matches ?? [])
+          : [];
+      if (matches.length === 0) {
+        await this.speak(t(this.options.language, "contactNoMatch"));
+      }
     }
   }
 

@@ -1,9 +1,10 @@
 import websocket from "@fastify/websocket";
-import { CallSession, VendorCheckManager } from "@klikn/agent";
+import { CallSession, ContactDialer, VendorCheckManager } from "@klikn/agent";
 import { createMapsProvider, TranslateHelper, type MapsRuntime } from "@klikn/maps";
 import { createLogger, loadEnv, maskPhone } from "@klikn/shared";
 import Fastify from "fastify";
 import twilio from "twilio";
+import { createContactStore, createPinStore } from "./contact-store.js";
 import { VendorHub } from "./hub.js";
 import { loadPlaceBias } from "./profile.js";
 import { loadMapsGoogleKey, loadTwilioAccountSid, loadTwilioAuthToken } from "./secrets.js";
@@ -22,6 +23,9 @@ export async function buildServer() {
   const accountSid = await loadTwilioAccountSid();
   const googleKey = await loadMapsGoogleKey();
   const hub = createHub(env, accountSid, twilioAuthToken);
+  const contacts = createContactStore();
+  const pins = createPinStore();
+  const dialer = createDialer(env, accountSid, twilioAuthToken);
   if (hub && env.CALL_EVENTS_QUEUE_URL && process.env.NODE_ENV !== "test") {
     startStatusConsumer(hub, env.CALL_EVENTS_QUEUE_URL, env.APP_REGION);
   }
@@ -198,6 +202,9 @@ export async function buildServer() {
         voiceId: env.SONIC_VOICE_ID,
         maps,
         vendor: hub?.manager,
+        contacts,
+        pins,
+        dialer,
         phone: from,
         userCallSid: callSid,
         streamSid: () => streamSid,
@@ -215,6 +222,22 @@ export async function buildServer() {
   });
 
   return app;
+}
+
+function createDialer(
+  env: ReturnType<typeof loadEnv>,
+  accountSid: string | undefined,
+  authToken: string | undefined,
+): ContactDialer | undefined {
+  if (!accountSid || !authToken || !env.TWILIO_FROM_NUMBER || !env.PUBLIC_API_URL) {
+    return undefined;
+  }
+  return new ContactDialer({
+    twilio: new TwilioRest(accountSid, authToken),
+    fromNumber: env.TWILIO_FROM_NUMBER,
+    actionUrl: `${env.PUBLIC_API_URL}/twilio/voice`,
+    dailyLimit: env.DAILY_OUTBOUND_CALL_LIMIT,
+  });
 }
 
 function createHub(

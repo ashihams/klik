@@ -7,10 +7,17 @@ export interface CreateVendorCallInput {
   timeoutSec: number;
 }
 
+export interface SendSmsInput {
+  to: string;
+  from: string;
+  body: string;
+}
+
 export interface TwilioPort {
   createVendorCall(input: CreateVendorCallInput): Promise<string>;
   updateCallTwiml(callSid: string, twiml: string): Promise<void>;
   hangup(callSid: string): Promise<void>;
+  sendSms(input: SendSmsInput): Promise<void>;
 }
 
 export function vendorStreamTwiml(streamUrl: string, checkId: string): string {
@@ -22,6 +29,12 @@ export function vendorStreamTwiml(streamUrl: string, checkId: string): string {
 export function conferenceTwiml(checkId: string, maxSeconds: number): string {
   const room = escapeXml(`check-${checkId}`);
   return `<?xml version="1.0" encoding="UTF-8"?><Response><Dial timeLimit="${maxSeconds}"><Conference>${room}</Conference></Dial></Response>`;
+}
+
+export function dialNumberTwiml(number: string, actionUrl: string, timeoutSec: number): string {
+  const safeNumber = escapeXml(number);
+  const safeAction = escapeXml(actionUrl);
+  return `<?xml version="1.0" encoding="UTF-8"?><Response><Dial timeout="${timeoutSec}" action="${safeAction}" method="POST"><Number>${safeNumber}</Number></Dial></Response>`;
 }
 
 function escapeXml(value: string): string {

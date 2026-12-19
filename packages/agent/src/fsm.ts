@@ -4,6 +4,7 @@ export const CALL_STATES = [
   "THINKING",
   "SPEAKING",
   "AWAIT_DTMF",
+  "AWAIT_PIN",
   "VENDOR_HOLD",
   "NAVIGATING",
 ] as const;
@@ -28,6 +29,7 @@ const TRANSITIONS: Record<CallState, Partial<Record<CallEvent, CallState>>> = {
   THINKING: { assistant_audio: "SPEAKING", barge_in: "LISTENING" },
   SPEAKING: { turn_complete: "LISTENING", barge_in: "LISTENING", await_dtmf: "AWAIT_DTMF" },
   AWAIT_DTMF: { dtmf_done: "LISTENING", barge_in: "LISTENING" },
+  AWAIT_PIN: { dtmf_done: "LISTENING", barge_in: "LISTENING" },
   VENDOR_HOLD: { turn_complete: "LISTENING" },
   NAVIGATING: { turn_complete: "LISTENING" },
 };
