@@ -209,6 +209,22 @@ resource "aws_iam_role_policy" "task_vendor" {
   policy = data.aws_iam_policy_document.task_vendor.json
 }
 
+data "aws_iam_policy_document" "task_contacts" {
+  statement {
+    actions = [
+      "dynamodb:GetItem",
+      "dynamodb:Query",
+    ]
+    resources = [var.contacts_table_arn]
+  }
+}
+
+resource "aws_iam_role_policy" "task_contacts" {
+  name   = "${local.name}-contacts"
+  role   = aws_iam_role.task.id
+  policy = data.aws_iam_policy_document.task_contacts.json
+}
+
 resource "aws_ecs_task_definition" "voice" {
   family                   = local.name
   requires_compatibilities = ["FARGATE"]

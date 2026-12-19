@@ -4,7 +4,7 @@ Voice assistant for feature phones. A person calls a normal phone number and tal
 
 Build spec: [docs/SPEC.md](docs/SPEC.md). Product notes from the earlier one-pager are in `klik spec.pdf`. Where they disagree, `docs/SPEC.md` wins.
 
-Stages 0 through 5 are written. None of them have been applied. AWS credentials on this machine were rejected, so the state bucket, VPC, tables, parameters, budget, voice service, and API do not exist yet. The Twilio account has no incoming phone number, so the real-phone tests cannot run yet.
+Stages 0 through 6 are written. None of them have been applied. AWS credentials on this machine were rejected, so the state bucket, VPC, tables, parameters, budget, voice service, and API do not exist yet. The Twilio account has no incoming phone number, so the real-phone tests cannot run yet.
 
 After credentials work:
 
@@ -58,5 +58,15 @@ npx tsx scripts/place-call.ts +91XXXXXXXXXX
 ```
 
 A user call can propose a shop check. The server dials only after DTMF 1. The vendor leg uses a second Sonic session. After the summary, DTMF 1 bridges both legs into conference `check-<checkId>` for at most `DEMO_MAX_BRIDGE_SECONDS`. Point the Twilio status callback at `/twilio/status`.
+
+## Stage 6 contacts and emergency
+
+Set `TABLE_USERS`, `TABLE_CONTACTS`, `SEED_USER_PHONE`, `SEED_DAUGHTER_PHONE`, and `SEED_EMERGENCY_PHONE`. Optional `SEED_PIN` is stored only as `pinHash`.
+
+```bash
+npx tsx scripts/seed.ts
+```
+
+`find_contact` matches name, Devanagari alias, and relation words such as beti. `call_contact` dials only after DTMF 1. Press 2 for the next match. Press 0 for the emergency shortcut: confirm with 1, enter the PIN if one is set, call the emergency contact, send a best-effort SMS, and hear 112.
 
 `make deploy` runs `node scripts/build-lambdas.mjs`, then `terraform apply`. The voice image push is a `terraform_data` local-exec of `scripts/push-image.sh`, triggered by `image_tag`.

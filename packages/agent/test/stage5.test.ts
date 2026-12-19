@@ -24,6 +24,10 @@ class FakeTwilio implements TwilioPort {
   async hangup(callSid: string): Promise<void> {
     this.hung.push(callSid);
   }
+
+  async sendSms(): Promise<void> {
+    return;
+  }
 }
 
 describe("stage 5 vendor check", () => {

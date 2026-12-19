@@ -29,11 +29,27 @@ export interface VendorCheck {
   ttl: number;
 }
 
-export interface PendingAction {
-  type: "propose_vendor_check" | "bridge_to_vendor";
-  checkId: string;
-  promptKey: "confirmVendorCheck" | "confirmBridge";
-}
+export type PendingAction =
+  | {
+      type: "propose_vendor_check" | "bridge_to_vendor";
+      checkId: string;
+      promptKey: "confirmVendorCheck" | "confirmBridge";
+    }
+  | {
+      type: "call_contact";
+      contactId: string;
+      candidates: Array<{ contactId: string; name: string; relation: string; number: string }>;
+      index: number;
+      promptKey: "confirmCallContact";
+      promptVars: { name: string };
+    }
+  | {
+      type: "emergency";
+      contactId: string;
+      number: string;
+      name: string;
+      promptKey: "confirmEmergency";
+    };
 
 export interface VendorStore {
   put(check: VendorCheck): Promise<void>;

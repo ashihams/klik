@@ -1,5 +1,8 @@
 import { findRankedPlaces, getTranslatedPlace, type MapsRuntime } from "@klikn/maps";
+import type { SupportedLanguage } from "@klikn/shared";
 import { z } from "zod";
+import { matchContacts, primaryEmergency } from "./contact-match.js";
+import type { ContactMatch, ContactStore } from "./contact-types.js";
 import type { VendorCheckManager } from "./vendor-check.js";
 import type { PendingAction, VendorCandidate } from "./vendor-types.js";
 
@@ -31,6 +34,20 @@ export const bridgeVendorArgsSchema = z
     checkId: z.string().min(1),
   })
   .strict();
+
+export const findContactArgsSchema = z
+  .object({
+    nameOrRelation: z.string().min(1),
+  })
+  .strict();
+
+export const callContactArgsSchema = z
+  .object({
+    contactId: z.string().min(1),
+  })
+  .strict();
+
+export const emergencyArgsSchema = z.object({}).strict();
 
 export const recordAnswersSchema = z
   .object({
@@ -104,6 +121,41 @@ export const USER_TOOLS: ToolDefinition[] = [
     },
   },
   {
+    name: "find_contact",
+    description: "Find up to 3 saved contacts by name, Devanagari alias, or relation such as beti.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        nameOrRelation: { type: "string" },
+      },
+      required: ["nameOrRelation"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "call_contact",
+    description:
+      "Propose calling a saved contact. Returns a pending action. The server dials only after DTMF 1.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        contactId: { type: "string" },
+      },
+      required: ["contactId"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "emergency",
+    description:
+      "Propose calling the primary emergency contact. Returns a pending action until DTMF 1.",
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
+  },
+  {
     name: "end_call",
     description: "Stub hang-up request. Stage 3 records the request and does not drop the call.",
     inputSchema: {
@@ -143,6 +195,9 @@ export interface ToolRuntime {
   userCallSid?: string;
   lastCandidates?: VendorCandidate[];
   lastQuery?: string;
+  lastContacts?: ContactMatch[];
+  contacts?: ContactStore;
+  language?: SupportedLanguage;
   onAnswers?: (checkId: string, answers: z.infer<typeof recordAnswersSchema>) => Promise<void>;
   checkId?: string;
 }
@@ -217,6 +272,84 @@ export async function runTool(
     }
     await runtime.onAnswers(runtime.checkId, answers);
     return { ok: true };
+  }
+  if (name === "find_contact") {
+    if (!runtime.contacts || !runtime.phone) {
+      return { ok: false, error: "contacts unavailable" };
+    }
+    const args = findContactArgsSchema.parse(rawArgs ?? {});
+    const language = runtime.language ?? "hi";
+    const matches = matchContacts(
+      await runtime.contacts.list(runtime.phone),
+      args.nameOrRelation,
+      language,
+    );
+    runtime.lastContacts = matches;
+    return {
+      ok: true,
+      matches: matches.map((match) => ({
+        contactId: match.contactId,
+        name: match.name,
+        relation: match.relation,
+        isEmergency: match.isEmergency,
+      })),
+    };
+  }
+  if (name === "call_contact") {
+    if (!runtime.contacts || !runtime.phone) {
+      return { ok: false, error: "contacts unavailable" };
+    }
+    const args = callContactArgsSchema.parse(rawArgs ?? {});
+    const contact = await runtime.contacts.get(runtime.phone, args.contactId);
+    if (!contact) return { ok: false, error: "not found" };
+    const candidates =
+      runtime.lastContacts && runtime.lastContacts.length > 0
+        ? runtime.lastContacts
+        : [
+            {
+              contactId: contact.contactId,
+              name: contact.name,
+              relation: contact.relation,
+              number: contact.number,
+              isEmergency: contact.isEmergency,
+            },
+          ];
+    const index = Math.max(
+      0,
+      candidates.findIndex((item) => item.contactId === contact.contactId),
+    );
+    const chosen = candidates[index] ?? candidates[0];
+    if (!chosen) return { ok: false, error: "not found" };
+    const pending: PendingAction = {
+      type: "call_contact",
+      contactId: chosen.contactId,
+      candidates: candidates.map((item) => ({
+        contactId: item.contactId,
+        name: item.name,
+        relation: item.relation,
+        number: item.number,
+      })),
+      index,
+      promptKey: "confirmCallContact",
+      promptVars: { name: chosen.name },
+    };
+    return { ok: true, pendingAction: pending };
+  }
+  if (name === "emergency") {
+    emergencyArgsSchema.parse(rawArgs ?? {});
+    if (!runtime.contacts || !runtime.phone) {
+      return { ok: false, error: "contacts unavailable" };
+    }
+    const contact = primaryEmergency(await runtime.contacts.list(runtime.phone));
+    if (!contact) return { ok: false, error: "no emergency contact" };
+    const pending: PendingAction = {
+      type: "emergency",
+      contactId: contact.contactId,
+      number: contact.number,
+      name: contact.name,
+      promptKey: "confirmEmergency",
+    };
+    return { ok: true, pendingAction: pending };
   }
   return { ok: false, stub: true };
 }

@@ -9,5 +9,7 @@ describe("i18n", () => {
     expect(t("en", "repeatPrompt").length).toBeGreaterThan(0);
     expect(t("hi", "vendorSummary")).toContain("दुकान ने बताया");
     expect(t("hi", "confirmVendorCheck").split(/\s+/).length).toBeLessThanOrEqual(25);
+    expect(t("hi", "confirmEmergency").split(/\s+/).length).toBeLessThanOrEqual(25);
+    expect(t("hi", "offer112")).toContain("1 1 2");
   });
 });
