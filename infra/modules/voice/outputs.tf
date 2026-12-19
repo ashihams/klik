@@ -18,6 +18,31 @@ output "voice_wss_url" {
   value       = var.enable_alb && var.domain_name != "" ? "wss://${var.domain_name}/media" : ""
 }
 
+output "cluster_name" {
+  description = "ECS cluster name."
+  value       = aws_ecs_cluster.voice.name
+}
+
+output "service_name" {
+  description = "ECS service name."
+  value       = aws_ecs_service.voice.name
+}
+
+output "alb_arn_suffix" {
+  description = "ALB ARN suffix, or empty when the ALB is disabled."
+  value       = var.enable_alb ? aws_lb.voice[0].arn_suffix : ""
+}
+
+output "target_group_arn_suffix" {
+  description = "Target group ARN suffix, or empty when the ALB is disabled."
+  value       = var.enable_alb ? aws_lb_target_group.voice[0].arn_suffix : ""
+}
+
+output "log_group_name" {
+  description = "Voice server log group name."
+  value       = aws_cloudwatch_log_group.voice.name
+}
+
 output "certificate_validation_records" {
   description = "ACM DNS validation records when Route 53 is not managing them."
   value = var.enable_alb ? [

@@ -168,9 +168,22 @@ data "aws_iam_policy_document" "task_maps" {
   }
 
   statement {
-    actions   = ["dynamodb:GetItem"]
+    actions   = ["dynamodb:GetItem", "dynamodb:UpdateItem"]
     resources = [var.users_table_arn]
   }
+}
+
+data "aws_iam_policy_document" "task_metrics" {
+  statement {
+    actions   = ["cloudwatch:PutMetricData"]
+    resources = ["*"]
+  }
+}
+
+resource "aws_iam_role_policy" "task_metrics" {
+  name   = "${local.name}-metrics"
+  role   = aws_iam_role.task.id
+  policy = data.aws_iam_policy_document.task_metrics.json
 }
 
 resource "aws_iam_role_policy" "task_maps" {

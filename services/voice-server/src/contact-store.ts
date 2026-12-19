@@ -1,6 +1,13 @@
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
-import { DynamoDBDocumentClient, GetCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
 import {
+  DynamoDBDocumentClient,
+  GetCommand,
+  QueryCommand,
+  UpdateCommand,
+} from "@aws-sdk/lib-dynamodb";
+import {
+  calendarDate,
+  isPinLocked,
   MemoryContactStore,
   MemoryPinStore,
   type ContactRecord,
@@ -74,6 +81,57 @@ export class DynamoPinStore implements UserPinStore {
     );
     const hash = result.Item?.pinHash;
     return typeof hash === "string" && hash.length > 0 ? hash : undefined;
+  }
+
+  async isLocked(phone: string, timeZone: string): Promise<boolean> {
+    const result = await withRetry(
+      () => this.client.send(new GetCommand({ TableName: this.table, Key: { phone } })),
+      { timeoutMs: 3000, retries: 2 },
+    );
+    const failures = typeof result.Item?.pinFailures === "number" ? result.Item.pinFailures : 0;
+    const lockDate =
+      typeof result.Item?.pinLockDate === "string" ? result.Item.pinLockDate : undefined;
+    return isPinLocked({ failures, lockDate }, calendarDate(timeZone));
+  }
+
+  async recordFailure(phone: string, timeZone: string): Promise<number> {
+    const today = calendarDate(timeZone);
+    const current = await withRetry(
+      () => this.client.send(new GetCommand({ TableName: this.table, Key: { phone } })),
+      { timeoutMs: 3000, retries: 2 },
+    );
+    const sameDay = current.Item?.pinLockDate === today;
+    const result = await withRetry(
+      () =>
+        this.client.send(
+          new UpdateCommand({
+            TableName: this.table,
+            Key: { phone },
+            UpdateExpression: sameDay
+              ? "SET pinLockDate = :today ADD pinFailures :one"
+              : "SET pinLockDate = :today, pinFailures = :one",
+            ExpressionAttributeValues: { ":today": today, ":one": 1 },
+            ReturnValues: "ALL_NEW",
+          }),
+        ),
+      { timeoutMs: 3000, retries: 2 },
+    );
+    return typeof result.Attributes?.pinFailures === "number" ? result.Attributes.pinFailures : 1;
+  }
+
+  async resetFailures(phone: string): Promise<void> {
+    await withRetry(
+      () =>
+        this.client.send(
+          new UpdateCommand({
+            TableName: this.table,
+            Key: { phone },
+            UpdateExpression: "SET pinFailures = :zero REMOVE pinLockDate",
+            ExpressionAttributeValues: { ":zero": 0 },
+          }),
+        ),
+      { timeoutMs: 3000, retries: 2 },
+    );
   }
 }
 

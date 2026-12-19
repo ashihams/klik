@@ -181,7 +181,7 @@ export class SonicSession extends EventEmitter {
     } catch (error) {
       log.error(
         { err: error instanceof Error ? error.message : "sonic read failed" },
-        "sonic stream error",
+        "Bedrock sonic stream error",
       );
       this.emit("error", error);
     }

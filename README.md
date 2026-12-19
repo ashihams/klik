@@ -4,7 +4,7 @@ Voice assistant for feature phones. A person calls a normal phone number and tal
 
 Build spec: [docs/SPEC.md](docs/SPEC.md). Product notes from the earlier one-pager are in `klik spec.pdf`. Where they disagree, `docs/SPEC.md` wins.
 
-Stages 0 through 9 are written. None of them have been applied. AWS credentials on this machine were rejected, so the state bucket, VPC, tables, parameters, budget, voice service, and API do not exist yet. The Twilio account has no incoming phone number, so the real-phone tests cannot run yet.
+Stages 0 through 10 are written. None of them have been applied. AWS credentials on this machine were rejected, so the state bucket, VPC, tables, parameters, budget, voice service, and API do not exist yet. The Twilio account has no incoming phone number, so the real-phone tests cannot run yet.
 
 After credentials work:
 
@@ -92,5 +92,15 @@ The sim walks three landmarks, including one ambiguous landmark and one wrong-ma
 ## Stage 9 profile seed
 
 `scripts/seed.ts` writes the demo user (language, city, area, PIN hash), daughter and emergency contacts, and one reminder for the next day. If the reminder schedule environment variables are set, it also creates the one-time EventBridge schedule. The dashboard stays optional and is not part of this stage.
+
+## Stage 10 observability and limits
+
+CloudWatch dashboard `klikn-demo-ops` shows active calls, turn latency, vendor-check outcomes, reminder success, and Fargate CPU and memory. Alarms email the budget address. Daily vendor-check, reminder, and outbound-call limits use atomic counters on the users row. Three wrong PINs lock emergency calling for the rest of the day. Twilio webhooks still require a valid signature. Role policies are listed in [docs/IAM.md](docs/IAM.md). Calls are not recorded and transcripts are not stored.
+
+```bash
+npx tsx scripts/rate-limit-check.ts
+```
+
+The script allows five vendor checks and blocks the sixth.
 
 `make deploy` runs `node scripts/build-lambdas.mjs`, then `terraform apply`. The voice image push is a `terraform_data` local-exec of `scripts/push-image.sh`, triggered by `image_tag`.

@@ -23,6 +23,11 @@ output "call_events_dlq_arn" {
   value       = aws_sqs_queue.call_events_dlq.arn
 }
 
+output "call_events_dlq_name" {
+  description = "Name of the call-events dead-letter queue."
+  value       = aws_sqs_queue.call_events_dlq.name
+}
+
 output "logs_bucket_name" {
   description = "Logs bucket name."
   value       = aws_s3_bucket.logs.bucket

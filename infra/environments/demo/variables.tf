@@ -135,7 +135,7 @@ variable "voice_desired_count" {
 variable "image_tag" {
   description = "Voice image tag. Changing it rebuilds and pushes through terraform_data."
   type        = string
-  default     = "stage9"
+  default     = "stage10"
 }
 
 variable "enable_alb" {

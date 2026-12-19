@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { toE164 } from "@klikn/shared";
+import { vendorOutcomeEmf } from "./metrics.js";
+import { MemoryRateLimiter, type RateLimiter } from "./rate-limit.js";
 import { conferenceTwiml, type TwilioPort } from "./twilio-port.js";
 import { transitionVendor } from "./vendor-fsm.js";
 import type { VendorAnswers, VendorCandidate, VendorCheck, VendorStore } from "./vendor-types.js";
@@ -13,14 +15,18 @@ export interface VendorCheckManagerOptions {
   maxBridgeSeconds: number;
   vendorOverride?: string;
   dailyLimit?: number;
+  rateLimiter?: RateLimiter;
+  timeZone?: string;
   onFailed?: (check: VendorCheck) => void | Promise<void>;
 }
 
 export class VendorCheckManager {
-  private readonly daily = new Map<string, number>();
+  private readonly daily: RateLimiter;
   private readonly dialTimers = new Map<string, NodeJS.Timeout>();
 
-  constructor(private readonly options: VendorCheckManagerOptions) {}
+  constructor(private readonly options: VendorCheckManagerOptions) {
+    this.daily = options.rateLimiter ?? new MemoryRateLimiter(options.timeZone ?? "Asia/Kolkata");
+  }
 
   async propose(input: {
     phone: string;
@@ -46,7 +52,7 @@ export class VendorCheckManager {
 
   async confirm(checkId: string): Promise<VendorCheck> {
     const check = await this.require(checkId);
-    this.assertDailyLimit(check.phone);
+    await this.assertDailyLimit(check.phone);
     check.status = transitionVendor(check.status, "confirm");
     await this.options.store.put(check);
     return this.dial(check);
@@ -92,6 +98,7 @@ export class VendorCheckManager {
     if (check.vendorCallSid) {
       await this.options.twilio.hangup(check.vendorCallSid);
     }
+    process.stdout.write(`${vendorOutcomeEmf(false)}\n`);
     await this.options.onFailed?.(check);
     return check;
   }
@@ -132,6 +139,7 @@ export class VendorCheckManager {
     }
     check.status = transitionVendor(check.status, "complete");
     await this.options.store.put(check);
+    process.stdout.write(`${vendorOutcomeEmf(true)}\n`);
     return check;
   }
 
@@ -215,14 +223,8 @@ export class VendorCheckManager {
     return check;
   }
 
-  private assertDailyLimit(phone: string): void {
-    const key = `${phone}:${new Date().toISOString().slice(0, 10)}`;
-    const used = this.daily.get(key) ?? 0;
-    const limit = this.options.dailyLimit ?? 5;
-    if (used >= limit) {
-      throw new Error("daily vendor check limit reached");
-    }
-    this.daily.set(key, used + 1);
+  private async assertDailyLimit(phone: string): Promise<void> {
+    await this.daily.consume(phone, "vendorChecks", this.options.dailyLimit ?? 5);
   }
 
   private armDialTimer(checkId: string): void {
