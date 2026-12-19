@@ -3,6 +3,7 @@ import type { SupportedLanguage } from "@klikn/shared";
 import { z } from "zod";
 import { matchContacts, primaryEmergency } from "./contact-match.js";
 import type { ContactMatch, ContactStore } from "./contact-types.js";
+import type { NavManager } from "./nav-manager.js";
 import type { ReminderManager } from "./reminder-manager.js";
 import type { VendorCheckManager } from "./vendor-check.js";
 import type { PendingAction, VendorCandidate } from "./vendor-types.js";
@@ -64,6 +65,18 @@ export const cancelReminderArgsSchema = z
     reminderId: z.string().min(1).optional(),
   })
   .strict();
+
+export const setDestinationArgsSchema = z.object({ text: z.string().min(1) }).strict();
+export const confirmDestinationArgsSchema = z
+  .object({ candidateId: z.string().min(1).optional() })
+  .strict();
+export const setLocationArgsSchema = z.object({ landmarkText: z.string().min(1) }).strict();
+export const confirmLocationArgsSchema = z
+  .object({ candidateId: z.string().min(1).optional() })
+  .strict();
+export const nextStepArgsSchema = z.object({}).strict();
+export const repeatStepArgsSchema = z.object({}).strict();
+export const nearestFacilityArgsSchema = z.object({ type: z.string().min(1) }).strict();
 
 export const recordAnswersSchema = z
   .object({
@@ -207,6 +220,67 @@ export const USER_TOOLS: ToolDefinition[] = [
     },
   },
   {
+    name: "set_destination",
+    description: "Look up a walking destination and return up to 3 candidates.",
+    inputSchema: {
+      type: "object",
+      properties: { text: { type: "string" } },
+      required: ["text"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "confirm_destination",
+    description: "Propose confirming a destination candidate. The server waits for DTMF 1.",
+    inputSchema: {
+      type: "object",
+      properties: { candidateId: { type: "string" } },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "set_location",
+    description:
+      "Look up a landmark for the caller's current location. Returns up to 3 candidates.",
+    inputSchema: {
+      type: "object",
+      properties: { landmarkText: { type: "string" } },
+      required: ["landmarkText"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "confirm_location",
+    description:
+      "Propose confirming a landmark. The server waits for DTMF 1, then speaks the step.",
+    inputSchema: {
+      type: "object",
+      properties: { candidateId: { type: "string" } },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "next_step",
+    description:
+      "Advance to the next walking step after the caller says they arrived at this step.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
+    name: "repeat_step",
+    description: "Repeat the current walking step.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
+    name: "nearest_facility",
+    description: "Find the closest two facilities of a type and return walking minutes.",
+    inputSchema: {
+      type: "object",
+      properties: { type: { type: "string" } },
+      required: ["type"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "end_call",
     description: "Stub hang-up request. Stage 3 records the request and does not drop the call.",
     inputSchema: {
@@ -250,6 +324,7 @@ export interface ToolRuntime {
   contacts?: ContactStore;
   language?: SupportedLanguage;
   reminders?: ReminderManager;
+  nav?: NavManager;
   onAnswers?: (checkId: string, answers: z.infer<typeof recordAnswersSchema>) => Promise<void>;
   checkId?: string;
 }
@@ -459,6 +534,109 @@ export async function runTool(
       promptKey: "confirmCancelReminder",
     };
     return { ok: true, pendingAction: pending };
+  }
+  if (name === "set_destination") {
+    if (!runtime.nav) return { ok: false, error: "nav unavailable" };
+    if (!runtime.phone) return { ok: false, error: "nav unavailable" };
+    const args = setDestinationArgsSchema.parse(rawArgs ?? {});
+    const candidates = await runtime.nav.setDestination(runtime.phone, args.text);
+    if (candidates.length === 0) return { ok: false, error: "place not found" };
+    const first = candidates[0];
+    if (!first) return { ok: false, error: "place not found" };
+    const pending: PendingAction = {
+      type: "confirm_destination",
+      candidateId: first.candidateId,
+      candidates: candidates.map((item) => ({ candidateId: item.candidateId, name: item.name })),
+      index: 0,
+      promptKey: "confirmDestination",
+      promptVars: { name: first.name },
+    };
+    return { ok: true, candidates, pendingAction: pending };
+  }
+  if (name === "confirm_destination") {
+    if (!runtime.nav || !runtime.phone) return { ok: false, error: "nav unavailable" };
+    const args = confirmDestinationArgsSchema.parse(rawArgs ?? {});
+    const session = await runtime.nav.getSession(runtime.phone);
+    const candidates = session?.destCandidates ?? [];
+    const chosen =
+      candidates.find((item) => item.candidateId === args.candidateId) ?? candidates[0];
+    if (!chosen) return { ok: false, error: "place not found" };
+    const pending: PendingAction = {
+      type: "confirm_destination",
+      candidateId: chosen.candidateId,
+      candidates: candidates.map((item) => ({ candidateId: item.candidateId, name: item.name })),
+      index: Math.max(
+        0,
+        candidates.findIndex((item) => item.candidateId === chosen.candidateId),
+      ),
+      promptKey: "confirmDestination",
+      promptVars: { name: chosen.name },
+    };
+    return { ok: true, pendingAction: pending };
+  }
+  if (name === "set_location") {
+    if (!runtime.nav || !runtime.phone) return { ok: false, error: "nav unavailable" };
+    const args = setLocationArgsSchema.parse(rawArgs ?? {});
+    const candidates = await runtime.nav.setLocation(runtime.phone, args.landmarkText);
+    if (candidates.length === 0) return { ok: false, error: "place not found" };
+    const first = candidates[0];
+    if (!first) return { ok: false, error: "place not found" };
+    const pending: PendingAction = {
+      type: "confirm_location",
+      candidateId: first.candidateId,
+      candidates: candidates.map((item) => ({ candidateId: item.candidateId, name: item.name })),
+      index: 0,
+      promptKey: "confirmLandmark",
+      promptVars: { name: first.name },
+    };
+    return { ok: true, candidates, pendingAction: pending };
+  }
+  if (name === "confirm_location") {
+    if (!runtime.nav || !runtime.phone) return { ok: false, error: "nav unavailable" };
+    const args = confirmLocationArgsSchema.parse(rawArgs ?? {});
+    const session = await runtime.nav.getSession(runtime.phone);
+    const candidates = session?.locationCandidates ?? [];
+    const chosen =
+      candidates.find((item) => item.candidateId === args.candidateId) ?? candidates[0];
+    if (!chosen) return { ok: false, error: "place not found" };
+    const pending: PendingAction = {
+      type: "confirm_location",
+      candidateId: chosen.candidateId,
+      candidates: candidates.map((item) => ({ candidateId: item.candidateId, name: item.name })),
+      index: Math.max(
+        0,
+        candidates.findIndex((item) => item.candidateId === chosen.candidateId),
+      ),
+      promptKey: "confirmLandmark",
+      promptVars: { name: chosen.name },
+    };
+    return { ok: true, pendingAction: pending };
+  }
+  if (name === "next_step") {
+    nextStepArgsSchema.parse(rawArgs ?? {});
+    if (!runtime.nav || !runtime.phone) return { ok: false, error: "nav unavailable" };
+    const session = await runtime.nav.nextStep(runtime.phone);
+    return {
+      ok: true,
+      arrived: session.state === "ARRIVED",
+      step: runtime.nav.currentSpoken(session),
+    };
+  }
+  if (name === "repeat_step") {
+    repeatStepArgsSchema.parse(rawArgs ?? {});
+    if (!runtime.nav || !runtime.phone) return { ok: false, error: "nav unavailable" };
+    const session = await runtime.nav.repeatStep(runtime.phone);
+    return { ok: true, step: runtime.nav.currentSpoken(session) };
+  }
+  if (name === "nearest_facility") {
+    if (!runtime.nav || !runtime.phone) return { ok: false, error: "nav unavailable" };
+    const args = nearestFacilityArgsSchema.parse(rawArgs ?? {});
+    try {
+      const facilities = await runtime.nav.nearestFacility(runtime.phone, args.type);
+      return { ok: true, facilities };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : "nav failed" };
+    }
   }
   return { ok: false, stub: true };
 }

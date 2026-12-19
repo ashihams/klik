@@ -125,7 +125,7 @@ export class GoogleMapsProvider implements MapsProvider {
         },
         travelMode: "WALK",
       },
-      "routes.distanceMeters,routes.duration,routes.legs.steps.navigationInstruction,routes.legs.steps.distanceMeters",
+      "routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline,routes.legs.steps.navigationInstruction,routes.legs.steps.distanceMeters",
     );
     const parsed = z
       .object({
@@ -134,6 +134,7 @@ export class GoogleMapsProvider implements MapsProvider {
             z.object({
               distanceMeters: z.number().optional(),
               duration: z.string().optional(),
+              polyline: z.object({ encodedPolyline: z.string().optional() }).optional(),
               legs: z
                 .array(
                   z.object({
@@ -165,6 +166,7 @@ export class GoogleMapsProvider implements MapsProvider {
           distanceM: step.distanceMeters ?? 0,
         })),
       ),
+      polyline: decodePolyline(first?.polyline?.encodedPolyline ?? ""),
     };
   }
 
@@ -261,6 +263,38 @@ function toSummary(place: z.infer<typeof googlePlaceSchema>, bias?: LatLng): Pla
     address: place.formattedAddress ?? "",
     position,
   };
+}
+
+function decodePolyline(encoded: string): Array<{ lat: number; lng: number }> {
+  const points: Array<{ lat: number; lng: number }> = [];
+  let index = 0;
+  let lat = 0;
+  let lng = 0;
+  while (index < encoded.length) {
+    const nextLat = nextDelta(encoded, index);
+    index = nextLat.index;
+    lat += nextLat.delta;
+    const nextLng = nextDelta(encoded, index);
+    index = nextLng.index;
+    lng += nextLng.delta;
+    points.push({ lat: lat / 1e5, lng: lng / 1e5 });
+  }
+  return points;
+}
+
+function nextDelta(encoded: string, start: number): { delta: number; index: number } {
+  let result = 0;
+  let shift = 0;
+  let index = start;
+  let byte = 0;
+  do {
+    byte = encoded.charCodeAt(index) - 63;
+    index += 1;
+    result |= (byte & 0x1f) << shift;
+    shift += 5;
+  } while (byte >= 0x20 && index < encoded.length);
+  const delta = result & 1 ? ~(result >> 1) : result >> 1;
+  return { delta, index };
 }
 
 function parseDurationSec(value: string | undefined): number {

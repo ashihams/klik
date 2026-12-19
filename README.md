@@ -4,7 +4,7 @@ Voice assistant for feature phones. A person calls a normal phone number and tal
 
 Build spec: [docs/SPEC.md](docs/SPEC.md). Product notes from the earlier one-pager are in `klik spec.pdf`. Where they disagree, `docs/SPEC.md` wins.
 
-Stages 0 through 7 are written. None of them have been applied. AWS credentials on this machine were rejected, so the state bucket, VPC, tables, parameters, budget, voice service, and API do not exist yet. The Twilio account has no incoming phone number, so the real-phone tests cannot run yet.
+Stages 0 through 8 are written. None of them have been applied. AWS credentials on this machine were rejected, so the state bucket, VPC, tables, parameters, budget, voice service, and API do not exist yet. The Twilio account has no incoming phone number, so the real-phone tests cannot run yet.
 
 After credentials work:
 
@@ -78,5 +78,15 @@ npx tsx scripts/fire-reminder.ts +91XXXXXXXXXX <reminderId>
 ```
 
 The script needs `REMINDER_STATE_MACHINE_ARN` from the demo Terraform output.
+
+## Stage 8 walking directions
+
+`set_destination` looks up a place. Confirm with DTMF 1, or press 2 for the next match. Then `set_location` re-anchors from a landmark. Steps stay under 15 words. If the new landmark is more than `NAV_OFF_ROUTE_METERS` (default 150) from the route line, the walking route is recomputed. `next_step` advances after the caller says they reached the step.
+
+```bash
+npx tsx scripts/nav-sim.ts
+```
+
+The sim walks three landmarks, including one ambiguous landmark and one wrong-match correction.
 
 `make deploy` runs `node scripts/build-lambdas.mjs`, then `terraform apply`. The voice image push is a `terraform_data` local-exec of `scripts/push-image.sh`, triggered by `image_tag`.

@@ -63,6 +63,22 @@ export type PendingAction =
       type: "cancel_reminder";
       reminderId: string;
       promptKey: "confirmCancelReminder";
+    }
+  | {
+      type: "confirm_destination";
+      candidateId: string;
+      candidates: Array<{ candidateId: string; name: string }>;
+      index: number;
+      promptKey: "confirmDestination";
+      promptVars: { name: string };
+    }
+  | {
+      type: "confirm_location";
+      candidateId: string;
+      candidates: Array<{ candidateId: string; name: string }>;
+      index: number;
+      promptKey: "confirmLandmark";
+      promptVars: { name: string };
     };
 
 export interface VendorStore {

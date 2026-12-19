@@ -32,6 +32,7 @@ export interface RouteResult {
   distanceM: number;
   durationSec: number;
   steps: RouteStep[];
+  polyline: LatLng[];
 }
 
 export interface RouteMatrixCell {

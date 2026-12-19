@@ -280,6 +280,24 @@ resource "aws_iam_role_policy" "task_reminders" {
   policy = data.aws_iam_policy_document.task_reminders.json
 }
 
+data "aws_iam_policy_document" "task_nav" {
+  statement {
+    actions = [
+      "dynamodb:GetItem",
+      "dynamodb:PutItem",
+      "dynamodb:UpdateItem",
+      "dynamodb:DeleteItem",
+    ]
+    resources = [var.nav_sessions_table_arn]
+  }
+}
+
+resource "aws_iam_role_policy" "task_nav" {
+  name   = "${local.name}-nav"
+  role   = aws_iam_role.task.id
+  policy = data.aws_iam_policy_document.task_nav.json
+}
+
 resource "aws_ecs_task_definition" "voice" {
   family                   = local.name
   requires_compatibilities = ["FARGATE"]

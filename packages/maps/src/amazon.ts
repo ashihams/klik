@@ -148,6 +148,11 @@ export class AmazonLocationProvider implements MapsProvider {
           distanceM: Math.round(step.Distance ?? 0),
         })),
       ),
+      polyline: (first?.Legs ?? []).flatMap((leg) =>
+        (leg.Geometry?.LineString ?? [])
+          .filter((pair) => pair.length >= 2)
+          .map((pair) => ({ lng: pair[0] ?? 0, lat: pair[1] ?? 0 })),
+      ),
     };
   }
 

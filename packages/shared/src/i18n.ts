@@ -41,6 +41,15 @@ export const I18N_KEYS = [
   "reminderAsk",
   "reminderList",
   "reminderEmpty",
+  "confirmDestination",
+  "confirmLandmark",
+  "askLandmark",
+  "navArrived",
+  "navNoMatch",
+  "navNeedLocation",
+  "nearestFacility",
+  "nextDestination",
+  "nextLandmark",
 ] as const;
 
 export type I18nKey = (typeof I18N_KEYS)[number];
@@ -88,6 +97,15 @@ const STRINGS: Record<SupportedLanguage, Record<I18nKey, string>> = {
     reminderAsk: "याद: {text}। पूरा के लिए 1, दस मिनट बाद के लिए 2 दबाइए।",
     reminderList: "आपकी यादें: {list}",
     reminderEmpty: "कोई याद सेव नहीं है।",
+    confirmDestination: "क्या मंज़िल {name} है? हाँ के लिए 1, अगली जगह के लिए 2 दबाइए।",
+    confirmLandmark: "क्या आप {name} पर हैं? हाँ के लिए 1, अगली जगह के लिए 2 दबाइए।",
+    askLandmark: "अब पास का कोई लैंडमार्क बताइए।",
+    navArrived: "आप मंज़िल पर पहुँच गए हैं।",
+    navNoMatch: "यह जगह नहीं मिली। नाम फिर बताइए।",
+    navNeedLocation: "पहले पास का लैंडमार्क बताइए।",
+    nearestFacility: "{first} {firstMin} मिनट। {second} {secondMin} मिनट।",
+    nextDestination: "अगली जगह {name} है। हाँ के लिए 1, आगे के लिए 2 दबाइए।",
+    nextLandmark: "अगली जगह {name} है। हाँ के लिए 1, आगे के लिए 2 दबाइए।",
   },
   en: {
     greeting: "Hello, this is Klikn. How can I help? Press 9 to repeat.",
@@ -131,6 +149,15 @@ const STRINGS: Record<SupportedLanguage, Record<I18nKey, string>> = {
     reminderAsk: "Reminder: {text}. Press 1 when done, 2 to snooze ten minutes.",
     reminderList: "Your reminders: {list}",
     reminderEmpty: "You have no saved reminders.",
+    confirmDestination: "Is the destination {name}? Press 1 for yes, 2 for the next place.",
+    confirmLandmark: "Are you at {name}? Press 1 for yes, 2 for the next place.",
+    askLandmark: "Now tell me a nearby landmark.",
+    navArrived: "You have reached the destination.",
+    navNoMatch: "I could not find that place. Please say the name again.",
+    navNeedLocation: "Please tell me a nearby landmark first.",
+    nearestFacility: "{first} {firstMin} minutes. {second} {secondMin} minutes.",
+    nextDestination: "The next place is {name}. Press 1 for yes, 2 to continue.",
+    nextLandmark: "The next place is {name}. Press 1 for yes, 2 to continue.",
   },
 };
 

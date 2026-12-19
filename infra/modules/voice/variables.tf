@@ -25,7 +25,7 @@ variable "voice_desired_count" {
 variable "image_tag" {
   description = "ECR image tag. Changing it rebuilds and pushes the voice image."
   type        = string
-  default     = "stage7"
+  default     = "stage8"
 }
 
 variable "enable_alb" {
@@ -134,5 +134,10 @@ variable "scheduler_role_arn" {
 
 variable "state_machine_arn" {
   description = "Reminder state machine ARN for task-token callbacks."
+  type        = string
+}
+
+variable "nav_sessions_table_arn" {
+  description = "Nav sessions table ARN."
   type        = string
 }
