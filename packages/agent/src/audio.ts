@@ -90,3 +90,32 @@ export function echoMulawBase64(payload: string): string {
   const pcm = decodeMulaw(mulaw);
   return Buffer.from(encodeMulaw(pcm)).toString("base64");
 }
+
+export function pcm16ToBytes(pcm: Int16Array): Buffer {
+  const out = Buffer.alloc(pcm.length * 2);
+  for (let i = 0; i < pcm.length; i += 1) {
+    out.writeInt16LE(pcm[i] ?? 0, i * 2);
+  }
+  return out;
+}
+
+export function bytesToPcm16(bytes: Uint8Array): Int16Array {
+  const length = Math.floor(bytes.length / 2);
+  const out = new Int16Array(length);
+  const view = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  for (let i = 0; i < length; i += 1) {
+    out[i] = view.readInt16LE(i * 2);
+  }
+  return out;
+}
+
+export function twilioMulawToSonicPcm(payload: string): Buffer {
+  const pcm8k = decodeMulaw(Buffer.from(payload, "base64"));
+  return pcm16ToBytes(resamplePcm16(pcm8k, TWILIO_SAMPLE_RATE, SONIC_INPUT_SAMPLE_RATE));
+}
+
+export function sonicPcmToTwilioFrames(pcmBytes: Uint8Array): string[] {
+  const pcm24k = bytesToPcm16(pcmBytes);
+  const pcm8k = resamplePcm16(pcm24k, SONIC_OUTPUT_SAMPLE_RATE, TWILIO_SAMPLE_RATE);
+  return chunkMulaw(encodeMulaw(pcm8k)).map((frame) => Buffer.from(frame).toString("base64"));
+}

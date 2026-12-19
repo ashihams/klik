@@ -4,7 +4,7 @@ Voice assistant for feature phones. A person calls a normal phone number and tal
 
 Build spec: [docs/SPEC.md](docs/SPEC.md). Product notes from the earlier one-pager are in `klik spec.pdf`. Where they disagree, `docs/SPEC.md` wins.
 
-Stage 0, Stage 1, and Stage 2 are written. None of them have been applied. AWS credentials on this machine were rejected, so the state bucket, VPC, tables, parameters, budget, voice service, and API do not exist yet. The Twilio account has no incoming phone number, so the real-phone echo test cannot run yet.
+Stages 0 through 3 are written. None of them have been applied. AWS credentials on this machine were rejected, so the state bucket, VPC, tables, parameters, budget, voice service, and API do not exist yet. The Twilio account has no incoming phone number, so the real-phone tests cannot run yet.
 
 After credentials work:
 
@@ -26,9 +26,17 @@ Twilio credentials live in a local `.env` file, which git ignores. Copy `.env.ex
 1. `npm run build`
 2. Start ngrok on port 8080.
 3. Set `PUBLIC_API_URL` to the ngrok HTTPS URL and `PUBLIC_VOICE_WSS_URL` to `wss://<host>/media`.
-4. Run `node scripts/echo-local.mjs`.
+4. Set `ECHO_MODE=1` and run `node scripts/echo-local.mjs`.
 5. Point the Twilio voice webhook at `$PUBLIC_API_URL/twilio/voice`.
 
-The local server answers `/healthz`, validates the Twilio signature, returns `<Connect><Stream>`, and echoes 8 kHz mu-law frames when `ECHO_MODE=1`.
+## Stage 3 Sonic probe
+
+`scripts/sonic-probe.ts` streams a 16-bit mono WAV to Nova 2 Sonic and prints transcripts plus output audio length. It needs working AWS credentials, Bedrock model access, and `SONIC_VOICE_ID` (default demo voice `kiara`).
+
+```bash
+npx tsx scripts/sonic-probe.ts path/to/clip.wav
+```
+
+With `ECHO_MODE=0`, the voice server opens one Sonic session per call, speaks the i18n greeting, resamples Twilio 8 kHz mu-law to 16 kHz PCM, and plays 24 kHz Sonic audio back as 20 ms mu-law frames. Barge-in sends Twilio `clear`. Press 9 to repeat. Sessions rotate before the 8-minute Bedrock limit.
 
 `make deploy` runs `node scripts/build-lambdas.mjs`, then `terraform apply`. The voice image push is a `terraform_data` local-exec of `scripts/push-image.sh`, triggered by `image_tag`.

@@ -1,4 +1,5 @@
 import websocket from "@fastify/websocket";
+import { CallSession } from "@klikn/agent";
 import { createLogger, loadEnv, maskPhone } from "@klikn/shared";
 import Fastify from "fastify";
 import twilio from "twilio";
@@ -49,6 +50,7 @@ export async function buildServer() {
     let streamSid = "";
     let pending: string[] = [];
     let timer: NodeJS.Timeout | undefined;
+    let call: CallSession | undefined;
 
     const flush = () => {
       const next = pending.shift();
@@ -72,20 +74,44 @@ export async function buildServer() {
         streamSid = message.streamSid;
         const from = message.start?.customParameters?.from;
         log.info({ from: from ? maskPhone(from) : "unknown" }, "media stream started");
-        return;
-      }
-
-      if (message.event === "media" && env.ECHO_MODE === "1" && streamSid) {
-        pending.push(echoMediaMessage(streamSid, message.media.payload));
-        if (!timer) {
-          flush();
-          timer = setInterval(flush, frameDelayMs());
+        if (env.ECHO_MODE !== "1") {
+          call = new CallSession({
+            language: env.DEFAULT_LANGUAGE,
+            region: env.BEDROCK_REGION,
+            modelId: env.NOVA_SONIC_MODEL_ID,
+            voiceId: env.SONIC_VOICE_ID,
+            streamSid: () => streamSid,
+            sendJson: (payload) => {
+              if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(payload));
+            },
+          });
+          void call.start().catch((error: unknown) => {
+            log.error(
+              { err: error instanceof Error ? error.message : "sonic start failed" },
+              "sonic session failed",
+            );
+          });
         }
         return;
       }
 
+      if (message.event === "media" && streamSid) {
+        if (env.ECHO_MODE === "1") {
+          pending.push(echoMediaMessage(streamSid, message.media.payload));
+          if (!timer) {
+            flush();
+            timer = setInterval(flush, frameDelayMs());
+          }
+          return;
+        }
+        call?.onTwilioMedia(message.media.payload);
+        return;
+      }
+
       if (message.event === "dtmf") {
+        const digit = message.dtmf?.digit ?? "";
         log.info({ event: "dtmf" }, "dtmf received");
+        if (digit) void call?.onDtmf(digit);
         return;
       }
 
@@ -93,11 +119,13 @@ export async function buildServer() {
         log.info("media stream stopped");
         if (timer) clearInterval(timer);
         pending = [];
+        void call?.close();
       }
     });
 
     socket.on("close", () => {
       if (timer) clearInterval(timer);
+      void call?.close();
     });
   });
 

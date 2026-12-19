@@ -5,7 +5,7 @@ app_region     = "ap-northeast-1"
 bedrock_region = "ap-northeast-1"
 
 nova_sonic_model_id = "amazon.nova-2-sonic-v1:0"
-sonic_voice_id      = "unset"
+sonic_voice_id      = "kiara"
 voice_engine        = "sonic"
 maps_provider       = "amazon"
 
@@ -13,7 +13,7 @@ budget_limit_usd   = 10
 budget_alert_email = "replace-with-your-email@example.com"
 
 voice_desired_count = 0
-image_tag           = "stage2"
+image_tag           = "stage3"
 enable_alb          = false
 domain_name         = ""
 route53_zone_id     = ""
