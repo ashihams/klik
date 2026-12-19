@@ -1,5 +1,10 @@
 # network
 
-Stage 1. VPC, two public subnets, internet gateway. No NAT and no private subnets.
+Stage 1. One VPC, two public subnets in two availability zones, an internet gateway, and a public route table.
 
-Stage 0 leaves this module empty so `terraform validate` can see the layout. Resources are added in the stage named above.
+There is no NAT gateway and there are no private subnets. Tasks that need the internet get public IPs (set on the voice service in Stage 2).
+
+Security groups:
+
+- ALB: TCP 443 from anywhere, all egress
+- Task: TCP 8080 from the ALB security group only, all egress

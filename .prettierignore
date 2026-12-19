@@ -5,3 +5,5 @@ coverage
 *.tfstate
 *.tfstate.*
 package-lock.json
+.env
+.env.example
