@@ -39,6 +39,7 @@ export const envSchema = z.object({
   REMINDER_WORKER_ARN: z.string().optional(),
   REMINDER_SCHEDULER_ROLE_ARN: z.string().optional(),
   REMINDER_STATE_MACHINE_ARN: z.string().optional(),
+  NAV_OFF_ROUTE_METERS: positiveIntFromEnv(150),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

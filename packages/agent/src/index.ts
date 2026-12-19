@@ -53,3 +53,15 @@ export { ContactDialer } from "./contact-call.js";
 export { hashPin, pinMatches } from "./pin.js";
 export { MemoryContactStore, MemoryPinStore } from "./contact-types.js";
 export type { ContactMatch, ContactRecord, ContactStore, UserPinStore } from "./contact-types.js";
+export { NavManager } from "./nav-manager.js";
+export { transitionNav, NAV_STATES } from "./nav-fsm.js";
+export {
+  condenseStep,
+  distanceToPolylineM,
+  isOffRoute,
+  roundDistanceM,
+  DEFAULT_OFF_ROUTE_METERS,
+} from "./nav-geometry.js";
+export { MemoryNavStore } from "./nav-types.js";
+export type { NavCandidate, NavSession, NavStore, NavStep } from "./nav-types.js";
+export type { NavState } from "./nav-fsm.js";

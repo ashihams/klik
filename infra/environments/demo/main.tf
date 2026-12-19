@@ -112,6 +112,7 @@ module "voice" {
   call_events_queue_arn      = module.data.call_events_queue_arn
   reminders_table_arn        = module.data.table_arns.reminders
   call_sessions_table_arn    = module.data.table_arns.call_sessions
+  nav_sessions_table_arn     = module.data.table_arns.nav_sessions
   schedule_group_name        = module.scheduler.schedule_group_name
   scheduler_role_arn         = module.scheduler.scheduler_role_arn
   state_machine_arn          = module.scheduler.state_machine_arn
@@ -148,6 +149,7 @@ module "voice" {
     DAILY_VENDOR_CHECK_LIMIT    = "5"
     DAILY_OUTBOUND_CALL_LIMIT   = "10"
     DAILY_REMINDER_LIMIT        = "10"
+    NAV_OFF_ROUTE_METERS        = "150"
     REMINDER_SCHEDULE_GROUP     = module.scheduler.schedule_group_name
     REMINDER_WORKER_ARN         = module.scheduler.worker_arn
     REMINDER_SCHEDULER_ROLE_ARN = module.scheduler.scheduler_role_arn

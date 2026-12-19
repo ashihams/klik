@@ -15,3 +15,5 @@ Stage 5 adds vendor-check table access, including the `vendorCallSid` index, and
 Stage 6 adds `dynamodb:GetItem` and `dynamodb:Query` on the contacts table.
 
 Stage 7 adds reminders and call-sessions table access, `scheduler:CreateSchedule` and `scheduler:DeleteSchedule` on the reminder group, `iam:PassRole` on the scheduler invoke role, and `states:SendTaskSuccess` on the reminder state machine.
+
+Stage 8 adds `dynamodb:GetItem`, `PutItem`, `UpdateItem`, and `DeleteItem` on the nav sessions table.

@@ -7,6 +7,7 @@ import type { ContactStore, UserPinStore } from "./contact-types.js";
 import { transition, type CallState } from "./fsm.js";
 import { turnLatencyEmf } from "./metrics.js";
 import { pinMatches } from "./pin.js";
+import type { NavManager } from "./nav-manager.js";
 import type { ReminderManager } from "./reminder-manager.js";
 import { buildSystemPrompt, continueCue, goodbyeCue, greetingCue } from "./prompts.js";
 import { SonicSession } from "./sonic-session.js";
@@ -28,6 +29,7 @@ export interface CallSessionOptions {
   pins?: UserPinStore;
   dialer?: ContactDialer;
   reminders?: ReminderManager;
+  nav?: NavManager;
   phone?: string;
   userCallSid?: string;
   sendJson: (payload: unknown) => void;
@@ -59,6 +61,7 @@ export class CallSession {
       userCallSid: options.userCallSid,
       language: options.language,
       reminders: options.reminders,
+      nav: options.nav,
     };
   }
 
@@ -294,6 +297,57 @@ export class CallSession {
       }
       await this.options.reminders.cancel(this.options.phone, pending.reminderId);
       await this.speak(t(this.options.language, "reminderCancelled"));
+      return;
+    }
+
+    if (pending.type === "confirm_destination") {
+      if (!this.options.nav || !this.options.phone) return;
+      if (!accepted) {
+        const next = await this.options.nav.nextDestination(this.options.phone);
+        if (!next) {
+          await this.speak(t(this.options.language, "navNoMatch"));
+          return;
+        }
+        this.pending = {
+          ...pending,
+          candidateId: next.candidateId,
+          index: pending.index + 1,
+          promptVars: { name: next.name },
+        };
+        this.state = "AWAIT_DTMF";
+        await this.speak(tf(this.options.language, "nextDestination", { name: next.name }));
+        return;
+      }
+      await this.options.nav.confirmDestination(this.options.phone, pending.candidateId);
+      await this.speak(t(this.options.language, "askLandmark"));
+      return;
+    }
+
+    if (pending.type === "confirm_location") {
+      if (!this.options.nav || !this.options.phone) return;
+      if (!accepted) {
+        const next = await this.options.nav.nextLocation(this.options.phone);
+        if (!next) {
+          await this.speak(t(this.options.language, "navNoMatch"));
+          return;
+        }
+        this.pending = {
+          ...pending,
+          candidateId: next.candidateId,
+          index: pending.index + 1,
+          promptVars: { name: next.name },
+        };
+        this.state = "AWAIT_DTMF";
+        await this.speak(tf(this.options.language, "nextLandmark", { name: next.name }));
+        return;
+      }
+      const session = await this.options.nav.confirmLocation(
+        this.options.phone,
+        pending.candidateId,
+      );
+      this.state = "NAVIGATING";
+      const spoken = this.options.nav.currentSpoken(session);
+      if (spoken) await this.speak(spoken);
       return;
     }
 
@@ -537,6 +591,61 @@ export class CallSession {
         .map((row) => row.text)
         .join(". ");
       await this.speak(tf(this.options.language, "reminderList", { list }));
+    }
+    if (
+      typeof result === "object" &&
+      result !== null &&
+      "error" in result &&
+      (result as { error?: string }).error === "place not found"
+    ) {
+      await this.speak(t(this.options.language, "navNoMatch"));
+    }
+    if (
+      typeof result === "object" &&
+      result !== null &&
+      "error" in result &&
+      (result as { error?: string }).error === "location unknown"
+    ) {
+      await this.speak(t(this.options.language, "navNeedLocation"));
+    }
+    if ((name === "next_step" || name === "repeat_step") && ok) {
+      const arrived =
+        typeof result === "object" &&
+        result !== null &&
+        "arrived" in result &&
+        (result as { arrived?: boolean }).arrived === true;
+      if (arrived) {
+        await this.speak(t(this.options.language, "navArrived"));
+        return;
+      }
+      const step =
+        typeof result === "object" && result !== null && "step" in result
+          ? (result as { step?: string }).step
+          : undefined;
+      if (step) await this.speak(step);
+    }
+    if (name === "nearest_facility" && ok) {
+      const facilities =
+        typeof result === "object" &&
+        result !== null &&
+        "facilities" in result &&
+        Array.isArray((result as { facilities?: unknown }).facilities)
+          ? ((result as { facilities: Array<{ name: string; minutes: number }> }).facilities ?? [])
+          : [];
+      const first = facilities[0];
+      const second = facilities[1] ?? first;
+      if (!first || !second) {
+        await this.speak(t(this.options.language, "navNoMatch"));
+        return;
+      }
+      await this.speak(
+        tf(this.options.language, "nearestFacility", {
+          first: first.name,
+          firstMin: String(first.minutes),
+          second: second.name,
+          secondMin: String(second.minutes),
+        }),
+      );
     }
   }
 

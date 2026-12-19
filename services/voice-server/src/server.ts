@@ -2,6 +2,7 @@ import websocket from "@fastify/websocket";
 import {
   CallSession,
   ContactDialer,
+  NavManager,
   ReminderManager,
   ReminderSession,
   VendorCheckManager,
@@ -18,6 +19,7 @@ import { startStatusConsumer } from "./sqs.js";
 import { echoMediaMessage, frameDelayMs, parseStreamMessage } from "./stream.js";
 import { TwilioRest } from "./twilio-rest.js";
 import { streamTwiml } from "./twiml.js";
+import { createNavStore } from "./nav-store.js";
 import { createCallSessionStore, createReminderStore } from "./reminder-store.js";
 import { createSchedulePort } from "./schedule-client.js";
 import { completeReminderTask } from "./task-token.js";
@@ -273,6 +275,14 @@ export async function buildServer() {
         modelId: env.NOVA_SONIC_MODEL_ID,
         voiceId: env.SONIC_VOICE_ID,
         maps,
+        nav: maps
+          ? new NavManager({
+              store: createNavStore(),
+              maps,
+              language: env.DEFAULT_LANGUAGE,
+              offRouteMeters: env.NAV_OFF_ROUTE_METERS,
+            })
+          : undefined,
         vendor: hub?.manager,
         contacts,
         pins,

@@ -53,7 +53,7 @@ const runtime: MapsRuntime = {
       phone: "+910000000000",
     }),
     geocode: async () => [],
-    route: async () => ({ distanceM: 0, durationSec: 0, steps: [] }),
+    route: async () => ({ distanceM: 0, durationSec: 0, steps: [], polyline: [] }),
     routeMatrix: async () => [],
   },
 };
