@@ -25,7 +25,7 @@ variable "voice_desired_count" {
 variable "image_tag" {
   description = "ECR image tag. Changing it rebuilds and pushes the voice image."
   type        = string
-  default     = "stage8"
+  default     = "stage9"
 }
 
 variable "enable_alb" {

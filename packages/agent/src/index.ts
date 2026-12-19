@@ -65,3 +65,5 @@ export {
 export { MemoryNavStore } from "./nav-types.js";
 export type { NavCandidate, NavSession, NavStore, NavStep } from "./nav-types.js";
 export type { NavState } from "./nav-fsm.js";
+export { buildDemoSeed } from "./seed-demo.js";
+export type { DemoSeed, DemoSeedInput } from "./seed-demo.js";
