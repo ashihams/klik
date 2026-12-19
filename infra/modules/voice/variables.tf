@@ -25,7 +25,7 @@ variable "voice_desired_count" {
 variable "image_tag" {
   description = "ECR image tag. Changing it rebuilds and pushes the voice image."
   type        = string
-  default     = "stage6"
+  default     = "stage7"
 }
 
 variable "enable_alb" {
@@ -110,4 +110,29 @@ variable "container_environment" {
   description = "Non-secret environment variables for the voice task."
   type        = map(string)
   default     = {}
+}
+
+variable "reminders_table_arn" {
+  description = "Reminders table ARN."
+  type        = string
+}
+
+variable "call_sessions_table_arn" {
+  description = "Call sessions table ARN."
+  type        = string
+}
+
+variable "schedule_group_name" {
+  description = "EventBridge Scheduler group for reminder schedules."
+  type        = string
+}
+
+variable "scheduler_role_arn" {
+  description = "Role the voice task passes to EventBridge Scheduler."
+  type        = string
+}
+
+variable "state_machine_arn" {
+  description = "Reminder state machine ARN for task-token callbacks."
+  type        = string
 }

@@ -1,0 +1,108 @@
+{
+  "Comment": "Klikn reminder call, one retry, then SMS fallback.",
+  "StartAt": "PlaceCall",
+  "States": {
+    "PlaceCall": {
+      "Type": "Task",
+      "Resource": "${worker_arn}",
+      "Parameters": {
+        "action": "place_call",
+        "phone.$": "$.phone",
+        "reminderId.$": "$.reminderId",
+        "attempts.$": "$.attempts"
+      },
+      "ResultPath": "$.call",
+      "Next": "WaitForResult"
+    },
+    "WaitForResult": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Parameters": {
+        "FunctionName": "${worker_arn}",
+        "Payload": {
+          "action": "save_token",
+          "taskToken.$": "$$.Task.Token",
+          "phone.$": "$.phone",
+          "reminderId.$": "$.reminderId"
+        }
+      },
+      "TimeoutSeconds": 60,
+      "ResultPath": "$.result",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.Timeout", "States.TaskFailed", "States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "RetryOrSms"
+        }
+      ],
+      "Next": "CheckResult"
+    },
+    "CheckResult": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.result.confirmed",
+          "BooleanEquals": true,
+          "Next": "MarkDone"
+        }
+      ],
+      "Default": "RetryOrSms"
+    },
+    "MarkDone": {
+      "Type": "Task",
+      "Resource": "${worker_arn}",
+      "Parameters": {
+        "action": "mark_done",
+        "phone.$": "$.phone",
+        "reminderId.$": "$.reminderId"
+      },
+      "End": true
+    },
+    "RetryOrSms": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.attempts",
+          "NumericLessThan": 1,
+          "Next": "WaitRetry"
+        }
+      ],
+      "Default": "SendSms"
+    },
+    "WaitRetry": {
+      "Type": "Wait",
+      "Seconds": 300,
+      "Next": "Increment"
+    },
+    "Increment": {
+      "Type": "Pass",
+      "Parameters": {
+        "phone.$": "$.phone",
+        "reminderId.$": "$.reminderId",
+        "attempts": 1
+      },
+      "Next": "PlaceCall"
+    },
+    "SendSms": {
+      "Type": "Task",
+      "Resource": "${worker_arn}",
+      "Parameters": {
+        "action": "send_sms",
+        "phone.$": "$.phone",
+        "reminderId.$": "$.reminderId"
+      },
+      "ResultPath": "$.sms",
+      "Next": "MarkFailed"
+    },
+    "MarkFailed": {
+      "Type": "Task",
+      "Resource": "${worker_arn}",
+      "Parameters": {
+        "action": "mark_failed",
+        "phone.$": "$.phone",
+        "reminderId.$": "$.reminderId"
+      },
+      "End": true
+    }
+  }
+}

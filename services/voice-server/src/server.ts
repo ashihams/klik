@@ -1,5 +1,11 @@
 import websocket from "@fastify/websocket";
-import { CallSession, ContactDialer, VendorCheckManager } from "@klikn/agent";
+import {
+  CallSession,
+  ContactDialer,
+  ReminderManager,
+  ReminderSession,
+  VendorCheckManager,
+} from "@klikn/agent";
 import { createMapsProvider, TranslateHelper, type MapsRuntime } from "@klikn/maps";
 import { createLogger, loadEnv, maskPhone } from "@klikn/shared";
 import Fastify from "fastify";
@@ -12,6 +18,9 @@ import { startStatusConsumer } from "./sqs.js";
 import { echoMediaMessage, frameDelayMs, parseStreamMessage } from "./stream.js";
 import { TwilioRest } from "./twilio-rest.js";
 import { streamTwiml } from "./twiml.js";
+import { createCallSessionStore, createReminderStore } from "./reminder-store.js";
+import { createSchedulePort } from "./schedule-client.js";
+import { completeReminderTask } from "./task-token.js";
 import { createVendorStore } from "./vendor-store.js";
 
 const log = createLogger();
@@ -26,6 +35,14 @@ export async function buildServer() {
   const contacts = createContactStore();
   const pins = createPinStore();
   const dialer = createDialer(env, accountSid, twilioAuthToken);
+  const reminderStore = createReminderStore();
+  const callSessions = createCallSessionStore();
+  const reminders = new ReminderManager({
+    store: reminderStore,
+    schedules: createSchedulePort(),
+    timeZone: env.DEFAULT_TIMEZONE,
+    dailyLimit: env.DAILY_REMINDER_LIMIT,
+  });
   if (hub && env.CALL_EVENTS_QUEUE_URL && process.env.NODE_ENV !== "test") {
     startStatusConsumer(hub, env.CALL_EVENTS_QUEUE_URL, env.APP_REGION);
   }
@@ -71,7 +88,9 @@ export async function buildServer() {
     let call: CallSession | undefined;
     let vendorSession:
       { onTwilioMedia: (payload: string) => void; close: () => Promise<void> } | undefined;
+    let reminderSession: ReminderSession | undefined;
     let vendorMedia: ((payload: string) => void) | undefined;
+    let reminderMedia: ((payload: string) => void) | undefined;
     let pendingMedia: string[] = [];
 
     const flush = () => {
@@ -97,10 +116,18 @@ export async function buildServer() {
         const from = message.start?.customParameters?.from;
         const role = message.start?.customParameters?.role ?? query.role ?? "user";
         const checkId = message.start?.customParameters?.checkId ?? query.checkId;
+        const reminderId = message.start?.customParameters?.reminderId;
         const callSid = message.start?.callSid ?? "";
         log.info({ from: from ? maskPhone(from) : "unknown", role }, "media stream started");
         if (env.ECHO_MODE !== "1") {
-          if (role === "vendor" && checkId && hub) {
+          if (role === "reminder" && reminderId) {
+            void startReminder(callSid, reminderId).catch((error: unknown) => {
+              log.error(
+                { err: error instanceof Error ? error.message : "reminder start failed" },
+                "reminder session failed",
+              );
+            });
+          } else if (role === "vendor" && checkId && hub) {
             void hub
               .onVendorStream({
                 checkId,
@@ -146,6 +173,8 @@ export async function buildServer() {
           call.onTwilioMedia(message.media.payload);
         } else if (vendorMedia) {
           vendorMedia(message.media.payload);
+        } else if (reminderMedia) {
+          reminderMedia(message.media.payload);
         } else {
           pendingMedia.push(message.media.payload);
         }
@@ -155,7 +184,10 @@ export async function buildServer() {
       if (message.event === "dtmf") {
         const digit = message.dtmf?.digit ?? "";
         log.info({ event: "dtmf" }, "dtmf received");
-        if (digit) void call?.onDtmf(digit);
+        if (digit) {
+          if (reminderSession) void reminderSession.onDtmf(digit);
+          else void call?.onDtmf(digit);
+        }
         return;
       }
 
@@ -166,6 +198,7 @@ export async function buildServer() {
         pendingMedia = [];
         void call?.close();
         void vendorSession?.close();
+        void reminderSession?.close();
       }
     });
 
@@ -173,7 +206,46 @@ export async function buildServer() {
       if (timer) clearInterval(timer);
       void call?.close();
       void vendorSession?.close();
+      void reminderSession?.close();
     });
+
+    async function startReminder(callSid: string, reminderId: string): Promise<void> {
+      const mapped = callSid ? await callSessions.get(callSid) : undefined;
+      const phone = mapped?.phone;
+      if (!phone) {
+        log.error("reminder call session missing");
+        return;
+      }
+      const reminder = await reminderStore.get(phone, reminderId);
+      if (!reminder) {
+        log.error("reminder row missing");
+        return;
+      }
+      reminderSession = new ReminderSession({
+        language: reminder.language,
+        region: env.BEDROCK_REGION,
+        modelId: env.NOVA_SONIC_MODEL_ID,
+        voiceId: env.SONIC_VOICE_ID,
+        phone,
+        reminderId,
+        text: reminder.text,
+        reminders,
+        getTaskToken: async () => (await reminderStore.get(phone, reminderId))?.taskToken,
+        completeTask: async (taskToken, confirmed) => {
+          await completeReminderTask(taskToken, confirmed);
+        },
+        streamSid: () => streamSid,
+        sendJson: (payload) => {
+          if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(payload));
+        },
+      });
+      reminderMedia = (payload) => reminderSession?.onTwilioMedia(payload);
+      await reminderSession.start();
+      for (const payload of pendingMedia) {
+        reminderSession.onTwilioMedia(payload);
+      }
+      pendingMedia = [];
+    }
 
     async function startCall(from: string | undefined, callSid: string): Promise<void> {
       const bias = await loadPlaceBias(from);
@@ -205,6 +277,7 @@ export async function buildServer() {
         contacts,
         pins,
         dialer,
+        reminders,
         phone: from,
         userCallSid: callSid,
         streamSid: () => streamSid,

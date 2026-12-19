@@ -4,7 +4,7 @@ Voice assistant for feature phones. A person calls a normal phone number and tal
 
 Build spec: [docs/SPEC.md](docs/SPEC.md). Product notes from the earlier one-pager are in `klik spec.pdf`. Where they disagree, `docs/SPEC.md` wins.
 
-Stages 0 through 6 are written. None of them have been applied. AWS credentials on this machine were rejected, so the state bucket, VPC, tables, parameters, budget, voice service, and API do not exist yet. The Twilio account has no incoming phone number, so the real-phone tests cannot run yet.
+Stages 0 through 7 are written. None of them have been applied. AWS credentials on this machine were rejected, so the state bucket, VPC, tables, parameters, budget, voice service, and API do not exist yet. The Twilio account has no incoming phone number, so the real-phone tests cannot run yet.
 
 After credentials work:
 
@@ -68,5 +68,15 @@ npx tsx scripts/seed.ts
 ```
 
 `find_contact` matches name, Devanagari alias, and relation words such as beti. `call_contact` dials only after DTMF 1. Press 2 for the next match. Press 0 for the emergency shortcut: confirm with 1, enter the PIN if one is set, call the emergency contact, send a best-effort SMS, and hear 112.
+
+## Stage 7 reminders
+
+`create_reminder` reads the text and time back. The row and the EventBridge one-time schedule are written only after DTMF 1. The schedule group is `klikn-reminders`. At fire time the reminder worker starts the retry state machine: call, wait 60 seconds, one retry after 300 seconds, then SMS. On the reminder call, press 1 when done or 2 to snooze 10 minutes.
+
+```bash
+npx tsx scripts/fire-reminder.ts +91XXXXXXXXXX <reminderId>
+```
+
+The script needs `REMINDER_STATE_MACHINE_ARN` from the demo Terraform output.
 
 `make deploy` runs `node scripts/build-lambdas.mjs`, then `terraform apply`. The voice image push is a `terraform_data` local-exec of `scripts/push-image.sh`, triggered by `image_tag`.

@@ -7,6 +7,7 @@ import type { ContactStore, UserPinStore } from "./contact-types.js";
 import { transition, type CallState } from "./fsm.js";
 import { turnLatencyEmf } from "./metrics.js";
 import { pinMatches } from "./pin.js";
+import type { ReminderManager } from "./reminder-manager.js";
 import { buildSystemPrompt, continueCue, goodbyeCue, greetingCue } from "./prompts.js";
 import { SonicSession } from "./sonic-session.js";
 import { vendorSummaryText } from "./summary.js";
@@ -26,6 +27,7 @@ export interface CallSessionOptions {
   contacts?: ContactStore;
   pins?: UserPinStore;
   dialer?: ContactDialer;
+  reminders?: ReminderManager;
   phone?: string;
   userCallSid?: string;
   sendJson: (payload: unknown) => void;
@@ -56,6 +58,7 @@ export class CallSession {
       phone: options.phone,
       userCallSid: options.userCallSid,
       language: options.language,
+      reminders: options.reminders,
     };
   }
 
@@ -249,6 +252,48 @@ export class CallSession {
         return;
       }
       await this.placeEmergency(pending);
+      return;
+    }
+
+    if (pending.type === "create_reminder") {
+      if (!accepted) {
+        await this.speak(t(this.options.language, "reminderDeclined"));
+        return;
+      }
+      if (!this.options.reminders || !this.options.phone) {
+        await this.speak(t(this.options.language, "reminderDeclined"));
+        return;
+      }
+      try {
+        await this.options.reminders.confirm({
+          phone: this.options.phone,
+          reminderId: pending.reminderId,
+          text: pending.text,
+          fireAtUtc: pending.fireAtUtc,
+          language: this.options.language,
+        });
+        await this.speak(t(this.options.language, "reminderSaved"));
+      } catch (error) {
+        if (error instanceof Error && error.message === "daily reminder limit reached") {
+          await this.speak(t(this.options.language, "reminderLimit"));
+          return;
+        }
+        throw error;
+      }
+      return;
+    }
+
+    if (pending.type === "cancel_reminder") {
+      if (!accepted) {
+        await this.speak(t(this.options.language, "reminderDeclined"));
+        return;
+      }
+      if (!this.options.reminders || !this.options.phone) {
+        await this.speak(t(this.options.language, "reminderDeclined"));
+        return;
+      }
+      await this.options.reminders.cancel(this.options.phone, pending.reminderId);
+      await this.speak(t(this.options.language, "reminderCancelled"));
       return;
     }
 
@@ -474,6 +519,24 @@ export class CallSession {
       if (matches.length === 0) {
         await this.speak(t(this.options.language, "contactNoMatch"));
       }
+    }
+    if (name === "list_reminders" && ok) {
+      const reminders =
+        typeof result === "object" &&
+        result !== null &&
+        "reminders" in result &&
+        Array.isArray((result as { reminders?: unknown }).reminders)
+          ? ((result as { reminders: Array<{ text: string }> }).reminders ?? [])
+          : [];
+      if (reminders.length === 0) {
+        await this.speak(t(this.options.language, "reminderEmpty"));
+        return;
+      }
+      const list = reminders
+        .slice(0, 3)
+        .map((row) => row.text)
+        .join(". ");
+      await this.speak(tf(this.options.language, "reminderList", { list }));
     }
   }
 

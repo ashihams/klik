@@ -33,6 +33,12 @@ export const envSchema = z.object({
   TWILIO_FROM_NUMBER: z.string().optional(),
   DAILY_VENDOR_CHECK_LIMIT: positiveIntFromEnv(5),
   DAILY_OUTBOUND_CALL_LIMIT: positiveIntFromEnv(10),
+  DAILY_REMINDER_LIMIT: positiveIntFromEnv(10),
+  DEFAULT_TIMEZONE: z.string().min(1).default("Asia/Kolkata"),
+  REMINDER_SCHEDULE_GROUP: z.string().optional(),
+  REMINDER_WORKER_ARN: z.string().optional(),
+  REMINDER_SCHEDULER_ROLE_ARN: z.string().optional(),
+  REMINDER_STATE_MACHINE_ARN: z.string().optional(),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

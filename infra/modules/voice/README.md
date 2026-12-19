@@ -13,3 +13,5 @@ Stage 4 adds `geo-places:SearchText`, `geo-places:GetPlace`, `geo-places:Geocode
 Stage 5 adds vendor-check table access, including the `vendorCallSid` index, and SQS receive/delete on the call-events queue.
 
 Stage 6 adds `dynamodb:GetItem` and `dynamodb:Query` on the contacts table.
+
+Stage 7 adds reminders and call-sessions table access, `scheduler:CreateSchedule` and `scheduler:DeleteSchedule` on the reminder group, `iam:PassRole` on the scheduler invoke role, and `states:SendTaskSuccess` on the reminder state machine.

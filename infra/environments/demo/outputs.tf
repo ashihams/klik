@@ -72,3 +72,13 @@ output "ecr_repository_url" {
   description = "Voice image repository URL."
   value       = module.voice.ecr_repository_url
 }
+
+output "reminder_state_machine_arn" {
+  description = "Reminder retry state machine ARN."
+  value       = module.scheduler.state_machine_arn
+}
+
+output "reminder_schedule_group" {
+  description = "EventBridge Scheduler group for reminders."
+  value       = module.scheduler.schedule_group_name
+}

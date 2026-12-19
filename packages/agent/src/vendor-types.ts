@@ -49,6 +49,20 @@ export type PendingAction =
       number: string;
       name: string;
       promptKey: "confirmEmergency";
+    }
+  | {
+      type: "create_reminder";
+      reminderId: string;
+      text: string;
+      fireAtUtc: string;
+      when: string;
+      promptKey: "confirmReminder";
+      promptVars: { text: string; when: string };
+    }
+  | {
+      type: "cancel_reminder";
+      reminderId: string;
+      promptKey: "confirmCancelReminder";
     };
 
 export interface VendorStore {

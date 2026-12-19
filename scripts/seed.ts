@@ -35,6 +35,7 @@ await withRetry(
           city: env.DEFAULT_CITY ?? "",
           area: env.DEFAULT_AREA ?? "",
           pinHash: pin ? hashPin(phone, pin) : undefined,
+          tz: process.env.DEFAULT_TIMEZONE ?? "Asia/Kolkata",
           createdAt: new Date().toISOString(),
           status: "active",
         },
