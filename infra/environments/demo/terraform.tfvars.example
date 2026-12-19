@@ -17,7 +17,7 @@ budget_limit_usd   = 10
 budget_alert_email = "replace-with-your-email@example.com"
 
 voice_desired_count = 0
-image_tag           = "stage8"
+image_tag           = "stage9"
 enable_alb          = false
 domain_name         = ""
 route53_zone_id     = ""

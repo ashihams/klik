@@ -154,7 +154,7 @@ The rules file is `.cursor/rules/klikn.mdc`. Do not duplicate edits there withou
 
 ### 6.4 Scripts
 
-`build-lambdas.sh`, `push-image.sh`, `set-secrets.sh`, `voice-up.sh`, `voice-down.sh` (set `voice_desired_count` via `terraform apply -var`), `kill-switch.sh`, `seed.ts`, `place-call.ts`, `text-chat.ts`, `maps-compare.ts`, `sonic-probe.ts`, `fire-reminder.ts`, `nav-sim.ts`.
+`build-lambdas.sh`, `push-image.sh`, `set-secrets.sh`, `voice-up.sh`, `voice-down.sh` (set `voice_desired_count` via `terraform apply -var`), `kill-switch.sh`, `seed.ts`, `place-call.ts`, `text-chat.ts`, `maps-compare.ts`, `sonic-probe.ts`, `fire-reminder.ts`, `nav-sim.ts`. Stage 9 `seed.ts` also writes a reminder.
 
 ### 6.5 Free-tier notes
 
@@ -374,7 +374,7 @@ Update after every stage. Do not start the next stage until the user approves th
 | 6 D contacts + emergency     | in progress | no                | Contact match, DTMF confirm, DTMF 0 emergency, Dial TwiML, SMS, and seed script are written. Phone acceptance still needs Twilio numbers, AWS apply, and seeded test contacts.                                                             |
 | 7 C reminders                | in progress | no                | Reminder tools, DTMF confirm, one-time schedules, retry state machine, SMS fallback, and fire-reminder are written. Phone acceptance still needs Twilio numbers, AWS apply, and a public WSS URL.                                          |
 | 8 B navigation               | in progress | no                | Nav FSM, step condenser, polyline off-route check, nav tools, nav_sessions persistence, and nav-sim are written. Phone walk acceptance still needs maps credentials and a real call.                                                       |
-| 9 Profile setup              | todo        | n/a               |                                                                                                                                                                                                                                            |
+| 9 Profile setup              | in progress | n/a               | Seed script writes the demo user, contacts, and a reminder. The optional dashboard stays on the cut line. Apply still needs working AWS credentials.                                                                                       |
 | 10 Observability/security    | todo        | n/a               |                                                                                                                                                                                                                                            |
 | 11 Demo                      | todo        |                   |                                                                                                                                                                                                                                            |
 

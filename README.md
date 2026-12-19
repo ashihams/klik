@@ -4,7 +4,7 @@ Voice assistant for feature phones. A person calls a normal phone number and tal
 
 Build spec: [docs/SPEC.md](docs/SPEC.md). Product notes from the earlier one-pager are in `klik spec.pdf`. Where they disagree, `docs/SPEC.md` wins.
 
-Stages 0 through 8 are written. None of them have been applied. AWS credentials on this machine were rejected, so the state bucket, VPC, tables, parameters, budget, voice service, and API do not exist yet. The Twilio account has no incoming phone number, so the real-phone tests cannot run yet.
+Stages 0 through 9 are written. None of them have been applied. AWS credentials on this machine were rejected, so the state bucket, VPC, tables, parameters, budget, voice service, and API do not exist yet. The Twilio account has no incoming phone number, so the real-phone tests cannot run yet.
 
 After credentials work:
 
@@ -61,7 +61,7 @@ A user call can propose a shop check. The server dials only after DTMF 1. The ve
 
 ## Stage 6 contacts and emergency
 
-Set `TABLE_USERS`, `TABLE_CONTACTS`, `SEED_USER_PHONE`, `SEED_DAUGHTER_PHONE`, and `SEED_EMERGENCY_PHONE`. Optional `SEED_PIN` is stored only as `pinHash`.
+Set `TABLE_USERS`, `TABLE_CONTACTS`, `TABLE_REMINDERS`, `SEED_USER_PHONE`, `SEED_DAUGHTER_PHONE`, and `SEED_EMERGENCY_PHONE`. Optional `SEED_PIN` is stored only as `pinHash`.
 
 ```bash
 npx tsx scripts/seed.ts
@@ -88,5 +88,9 @@ npx tsx scripts/nav-sim.ts
 ```
 
 The sim walks three landmarks, including one ambiguous landmark and one wrong-match correction.
+
+## Stage 9 profile seed
+
+`scripts/seed.ts` writes the demo user (language, city, area, PIN hash), daughter and emergency contacts, and one reminder for the next day. If the reminder schedule environment variables are set, it also creates the one-time EventBridge schedule. The dashboard stays optional and is not part of this stage.
 
 `make deploy` runs `node scripts/build-lambdas.mjs`, then `terraform apply`. The voice image push is a `terraform_data` local-exec of `scripts/push-image.sh`, triggered by `image_tag`.
