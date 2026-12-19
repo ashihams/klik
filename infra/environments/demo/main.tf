@@ -73,6 +73,7 @@ module "voice" {
   bedrock_region             = var.bedrock_region
   nova_sonic_model_id        = var.nova_sonic_model_id
   read_parameters_policy_arn = module.parameters.read_policy_arn
+  users_table_arn            = module.data.table_arns.users
   container_environment = {
     APP_REGION              = var.app_region
     BEDROCK_REGION          = var.bedrock_region
@@ -88,6 +89,9 @@ module "voice" {
     PUBLIC_API_URL          = local.public_api_url
     CALL_EVENTS_QUEUE_URL   = module.data.call_events_queue_url
     ECHO_MODE               = "0"
+    DEFAULT_CITY            = var.default_city
+    DEFAULT_AREA            = var.default_area
+    MAPS_GOOGLE_KEY_PARAM   = "/klikn/maps/google_key"
     TABLE_USERS             = module.data.table_names.users
     TABLE_CONTACTS          = module.data.table_names.contacts
     TABLE_REMINDERS         = module.data.table_names.reminders

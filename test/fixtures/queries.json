@@ -1,0 +1,16 @@
+{
+  "cityEnv": "DEFAULT_CITY",
+  "areaEnv": "DEFAULT_AREA",
+  "queries": [
+    { "id": "q1", "text": "plumber" },
+    { "id": "q2", "text": "electrician" },
+    { "id": "q3", "text": "pharmacy" },
+    { "id": "q4", "text": "hospital" },
+    { "id": "q5", "text": "grocery store" },
+    { "id": "q6", "text": "bus station" },
+    { "id": "q7", "text": "railway station" },
+    { "id": "q8", "text": "petrol pump" },
+    { "id": "q9", "text": "ATM" },
+    { "id": "q10", "text": "mobile repair" }
+  ]
+}

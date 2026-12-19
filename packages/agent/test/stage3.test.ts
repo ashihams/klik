@@ -27,9 +27,9 @@ describe("stage 3 agent", () => {
     expect(transition("LISTENING", "user_speech")).toBe("THINKING");
   });
 
-  it("stubs end_call and rejects unknown tools", () => {
-    expect(runTool("end_call", {})).toEqual({ ok: true, stub: true });
-    expect(runTool("find_places", {})).toEqual({ ok: false, stub: true });
+  it("stubs end_call and rejects unknown tools", async () => {
+    expect(await runTool("end_call", {})).toEqual({ ok: true, stub: true });
+    expect(await runTool("unknown_tool", {})).toEqual({ ok: false, stub: true });
   });
 
   it("puts the configured voice id in promptStart", () => {

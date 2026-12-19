@@ -25,7 +25,7 @@ variable "voice_desired_count" {
 variable "image_tag" {
   description = "ECR image tag. Changing it rebuilds and pushes the voice image."
   type        = string
-  default     = "stage3"
+  default     = "stage4"
 }
 
 variable "enable_alb" {
@@ -83,6 +83,11 @@ variable "nova_sonic_model_id" {
 
 variable "read_parameters_policy_arn" {
   description = "IAM policy that can read /klikn/*."
+  type        = string
+}
+
+variable "users_table_arn" {
+  description = "Users table ARN for city/area profile reads."
   type        = string
 }
 

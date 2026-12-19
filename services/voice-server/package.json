@@ -4,9 +4,12 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.940.0",
     "@aws-sdk/client-ssm": "^3.940.0",
+    "@aws-sdk/lib-dynamodb": "^3.940.0",
     "@fastify/websocket": "^11.2.0",
     "@klikn/agent": "0.0.0",
+    "@klikn/maps": "0.0.0",
     "@klikn/shared": "0.0.0",
     "fastify": "^5.6.2",
     "twilio": "^5.10.4",

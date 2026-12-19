@@ -1,3 +1,4 @@
+import type { MapsRuntime } from "@klikn/maps";
 import { createLogger, t, type SupportedLanguage } from "@klikn/shared";
 import { sonicPcmToTwilioFrames, twilioMulawToSonicPcm } from "./audio.js";
 import { transition, type CallState } from "./fsm.js";
@@ -13,6 +14,7 @@ export interface CallSessionOptions {
   region: string;
   modelId: string;
   voiceId: string;
+  maps?: MapsRuntime;
   sendJson: (payload: unknown) => void;
   streamSid: () => string;
 }
@@ -130,13 +132,26 @@ export class CallSession {
           parsed = {};
         }
       }
-      const result = runTool(name, parsed);
-      void sonic.sendToolResult(id, result).then(() => {
-        if (name === "end_call" && result.ok) {
-          return sonic.sendText("USER", goodbyeCue(this.options.language));
-        }
-        return undefined;
-      });
+      void runTool(name, parsed, this.options.maps)
+        .then((result) => sonic.sendToolResult(id, result).then(() => result))
+        .then((result) => {
+          const ok =
+            typeof result === "object" &&
+            result !== null &&
+            "ok" in result &&
+            (result as { ok?: boolean }).ok === true;
+          if (name === "end_call" && ok) {
+            return sonic.sendText("USER", goodbyeCue(this.options.language));
+          }
+          return undefined;
+        })
+        .catch((error: unknown) => {
+          log.error(
+            { err: error instanceof Error ? error.message : "tool failed" },
+            "tool execution failed",
+          );
+          return sonic.sendToolResult(id, { ok: false, error: "tool failed" });
+        });
     });
   }
 

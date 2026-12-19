@@ -1,9 +1,11 @@
 import websocket from "@fastify/websocket";
 import { CallSession } from "@klikn/agent";
+import { createMapsProvider, TranslateHelper, type MapsRuntime } from "@klikn/maps";
 import { createLogger, loadEnv, maskPhone } from "@klikn/shared";
 import Fastify from "fastify";
 import twilio from "twilio";
-import { loadTwilioAuthToken } from "./secrets.js";
+import { loadPlaceBias } from "./profile.js";
+import { loadMapsGoogleKey, loadTwilioAuthToken } from "./secrets.js";
 import { echoMediaMessage, frameDelayMs, parseStreamMessage } from "./stream.js";
 import { streamTwiml } from "./twiml.js";
 
@@ -13,6 +15,7 @@ let twilioAuthToken: string | undefined;
 export async function buildServer() {
   const env = loadEnv();
   twilioAuthToken = await loadTwilioAuthToken();
+  const googleKey = await loadMapsGoogleKey();
   const app = Fastify({ logger: false });
   app.addContentTypeParser(
     "application/x-www-form-urlencoded",
@@ -51,6 +54,7 @@ export async function buildServer() {
     let pending: string[] = [];
     let timer: NodeJS.Timeout | undefined;
     let call: CallSession | undefined;
+    let pendingMedia: string[] = [];
 
     const flush = () => {
       const next = pending.shift();
@@ -75,17 +79,7 @@ export async function buildServer() {
         const from = message.start?.customParameters?.from;
         log.info({ from: from ? maskPhone(from) : "unknown" }, "media stream started");
         if (env.ECHO_MODE !== "1") {
-          call = new CallSession({
-            language: env.DEFAULT_LANGUAGE,
-            region: env.BEDROCK_REGION,
-            modelId: env.NOVA_SONIC_MODEL_ID,
-            voiceId: env.SONIC_VOICE_ID,
-            streamSid: () => streamSid,
-            sendJson: (payload) => {
-              if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(payload));
-            },
-          });
-          void call.start().catch((error: unknown) => {
+          void startCall(from).catch((error: unknown) => {
             log.error(
               { err: error instanceof Error ? error.message : "sonic start failed" },
               "sonic session failed",
@@ -104,7 +98,11 @@ export async function buildServer() {
           }
           return;
         }
-        call?.onTwilioMedia(message.media.payload);
+        if (call) {
+          call.onTwilioMedia(message.media.payload);
+        } else {
+          pendingMedia.push(message.media.payload);
+        }
         return;
       }
 
@@ -119,6 +117,7 @@ export async function buildServer() {
         log.info("media stream stopped");
         if (timer) clearInterval(timer);
         pending = [];
+        pendingMedia = [];
         void call?.close();
       }
     });
@@ -127,6 +126,44 @@ export async function buildServer() {
       if (timer) clearInterval(timer);
       void call?.close();
     });
+
+    async function startCall(from: string | undefined): Promise<void> {
+      const bias = await loadPlaceBias(from);
+      let maps: MapsRuntime | undefined;
+      try {
+        maps = {
+          provider: createMapsProvider({
+            provider: env.MAPS_PROVIDER,
+            region: env.APP_REGION,
+            googleKey,
+          }),
+          translate: new TranslateHelper(env.APP_REGION),
+          language: env.DEFAULT_LANGUAGE,
+          bias,
+        };
+      } catch (error) {
+        log.error(
+          { err: error instanceof Error ? error.message : "maps unavailable" },
+          "maps provider failed",
+        );
+      }
+      call = new CallSession({
+        language: env.DEFAULT_LANGUAGE,
+        region: env.BEDROCK_REGION,
+        modelId: env.NOVA_SONIC_MODEL_ID,
+        voiceId: env.SONIC_VOICE_ID,
+        maps,
+        streamSid: () => streamSid,
+        sendJson: (payload) => {
+          if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(payload));
+        },
+      });
+      await call.start();
+      for (const payload of pendingMedia) {
+        call.onTwilioMedia(payload);
+      }
+      pendingMedia = [];
+    }
   });
 
   return app;

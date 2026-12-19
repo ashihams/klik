@@ -85,6 +85,18 @@ variable "default_language" {
   default     = "hi"
 }
 
+variable "default_city" {
+  description = "Fallback city bias for place search when the user profile has none."
+  type        = string
+  default     = ""
+}
+
+variable "default_area" {
+  description = "Fallback area bias for place search when the user profile has none."
+  type        = string
+  default     = ""
+}
+
 variable "demo_max_bridge_seconds" {
   description = "Cap on a bridged call."
   type        = number
@@ -111,7 +123,7 @@ variable "voice_desired_count" {
 variable "image_tag" {
   description = "Voice image tag. Changing it rebuilds and pushes through terraform_data."
   type        = string
-  default     = "stage3"
+  default     = "stage4"
 }
 
 variable "enable_alb" {
