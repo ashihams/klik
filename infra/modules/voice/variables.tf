@@ -25,7 +25,7 @@ variable "voice_desired_count" {
 variable "image_tag" {
   description = "ECR image tag. Changing it rebuilds and pushes the voice image."
   type        = string
-  default     = "stage4"
+  default     = "stage5"
 }
 
 variable "enable_alb" {
@@ -88,6 +88,16 @@ variable "read_parameters_policy_arn" {
 
 variable "users_table_arn" {
   description = "Users table ARN for city/area profile reads."
+  type        = string
+}
+
+variable "vendor_checks_table_arn" {
+  description = "Vendor checks table ARN."
+  type        = string
+}
+
+variable "call_events_queue_arn" {
+  description = "Call events queue ARN."
   type        = string
 }
 

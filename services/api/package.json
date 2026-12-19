@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@aws-sdk/client-sqs": "^3.940.0",
     "@aws-sdk/client-ssm": "^3.940.0",
     "@klikn/shared": "0.0.0",
     "twilio": "^5.10.4",

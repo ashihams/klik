@@ -1,13 +1,17 @@
 import websocket from "@fastify/websocket";
-import { CallSession } from "@klikn/agent";
+import { CallSession, VendorCheckManager } from "@klikn/agent";
 import { createMapsProvider, TranslateHelper, type MapsRuntime } from "@klikn/maps";
 import { createLogger, loadEnv, maskPhone } from "@klikn/shared";
 import Fastify from "fastify";
 import twilio from "twilio";
+import { VendorHub } from "./hub.js";
 import { loadPlaceBias } from "./profile.js";
-import { loadMapsGoogleKey, loadTwilioAuthToken } from "./secrets.js";
+import { loadMapsGoogleKey, loadTwilioAccountSid, loadTwilioAuthToken } from "./secrets.js";
+import { startStatusConsumer } from "./sqs.js";
 import { echoMediaMessage, frameDelayMs, parseStreamMessage } from "./stream.js";
+import { TwilioRest } from "./twilio-rest.js";
 import { streamTwiml } from "./twiml.js";
+import { createVendorStore } from "./vendor-store.js";
 
 const log = createLogger();
 let twilioAuthToken: string | undefined;
@@ -15,7 +19,13 @@ let twilioAuthToken: string | undefined;
 export async function buildServer() {
   const env = loadEnv();
   twilioAuthToken = await loadTwilioAuthToken();
+  const accountSid = await loadTwilioAccountSid();
   const googleKey = await loadMapsGoogleKey();
+  const hub = createHub(env, accountSid, twilioAuthToken);
+  if (hub && env.CALL_EVENTS_QUEUE_URL && process.env.NODE_ENV !== "test") {
+    startStatusConsumer(hub, env.CALL_EVENTS_QUEUE_URL, env.APP_REGION);
+  }
+
   const app = Fastify({ logger: false });
   app.addContentTypeParser(
     "application/x-www-form-urlencoded",
@@ -49,11 +59,15 @@ export async function buildServer() {
     return reply.type("text/xml").send(streamTwiml(streamUrl, from));
   });
 
-  app.get("/media", { websocket: true }, (socket) => {
+  app.get("/media", { websocket: true }, (socket, request) => {
+    const query = request.query as { role?: string; checkId?: string };
     let streamSid = "";
     let pending: string[] = [];
     let timer: NodeJS.Timeout | undefined;
     let call: CallSession | undefined;
+    let vendorSession:
+      { onTwilioMedia: (payload: string) => void; close: () => Promise<void> } | undefined;
+    let vendorMedia: ((payload: string) => void) | undefined;
     let pendingMedia: string[] = [];
 
     const flush = () => {
@@ -77,14 +91,40 @@ export async function buildServer() {
       if (message.event === "start") {
         streamSid = message.streamSid;
         const from = message.start?.customParameters?.from;
-        log.info({ from: from ? maskPhone(from) : "unknown" }, "media stream started");
+        const role = message.start?.customParameters?.role ?? query.role ?? "user";
+        const checkId = message.start?.customParameters?.checkId ?? query.checkId;
+        const callSid = message.start?.callSid ?? "";
+        log.info({ from: from ? maskPhone(from) : "unknown", role }, "media stream started");
         if (env.ECHO_MODE !== "1") {
-          void startCall(from).catch((error: unknown) => {
-            log.error(
-              { err: error instanceof Error ? error.message : "sonic start failed" },
-              "sonic session failed",
-            );
-          });
+          if (role === "vendor" && checkId && hub) {
+            void hub
+              .onVendorStream({
+                checkId,
+                streamSid: () => streamSid,
+                sendJson: (payload) => {
+                  if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(payload));
+                },
+              })
+              .then((session) => {
+                vendorSession = session;
+                vendorMedia = (payload) => session.onTwilioMedia(payload);
+                for (const payload of pendingMedia) session.onTwilioMedia(payload);
+                pendingMedia = [];
+              })
+              .catch((error: unknown) => {
+                log.error(
+                  { err: error instanceof Error ? error.message : "vendor start failed" },
+                  "vendor session failed",
+                );
+              });
+          } else {
+            void startCall(from, callSid).catch((error: unknown) => {
+              log.error(
+                { err: error instanceof Error ? error.message : "sonic start failed" },
+                "sonic session failed",
+              );
+            });
+          }
         }
         return;
       }
@@ -100,6 +140,8 @@ export async function buildServer() {
         }
         if (call) {
           call.onTwilioMedia(message.media.payload);
+        } else if (vendorMedia) {
+          vendorMedia(message.media.payload);
         } else {
           pendingMedia.push(message.media.payload);
         }
@@ -119,15 +161,17 @@ export async function buildServer() {
         pending = [];
         pendingMedia = [];
         void call?.close();
+        void vendorSession?.close();
       }
     });
 
     socket.on("close", () => {
       if (timer) clearInterval(timer);
       void call?.close();
+      void vendorSession?.close();
     });
 
-    async function startCall(from: string | undefined): Promise<void> {
+    async function startCall(from: string | undefined, callSid: string): Promise<void> {
       const bias = await loadPlaceBias(from);
       let maps: MapsRuntime | undefined;
       try {
@@ -153,11 +197,15 @@ export async function buildServer() {
         modelId: env.NOVA_SONIC_MODEL_ID,
         voiceId: env.SONIC_VOICE_ID,
         maps,
+        vendor: hub?.manager,
+        phone: from,
+        userCallSid: callSid,
         streamSid: () => streamSid,
         sendJson: (payload) => {
           if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(payload));
         },
       });
+      if (callSid && hub) hub.registerUser(callSid, call);
       await call.start();
       for (const payload of pendingMedia) {
         call.onTwilioMedia(payload);
@@ -167,6 +215,37 @@ export async function buildServer() {
   });
 
   return app;
+}
+
+function createHub(
+  env: ReturnType<typeof loadEnv>,
+  accountSid: string | undefined,
+  authToken: string | undefined,
+): VendorHub | undefined {
+  if (!accountSid || !authToken || !env.TWILIO_FROM_NUMBER || !env.PUBLIC_VOICE_WSS_URL) {
+    return undefined;
+  }
+  const holder: { hub?: VendorHub } = {};
+  const manager = new VendorCheckManager({
+    store: createVendorStore(),
+    twilio: new TwilioRest(accountSid, authToken),
+    fromNumber: env.TWILIO_FROM_NUMBER,
+    streamUrl: env.PUBLIC_VOICE_WSS_URL,
+    statusCallback: `${env.PUBLIC_API_URL ?? ""}/twilio/status`,
+    maxBridgeSeconds: env.DEMO_MAX_BRIDGE_SECONDS,
+    vendorOverride: env.VENDOR_NUMBER_OVERRIDE,
+    dailyLimit: env.DAILY_VENDOR_CHECK_LIMIT,
+    onFailed: async (check) => {
+      await holder.hub?.users.get(check.userCallSid)?.speakNoAnswer();
+    },
+  });
+  holder.hub = new VendorHub(manager, {
+    region: env.BEDROCK_REGION,
+    modelId: env.NOVA_SONIC_MODEL_ID,
+    voiceId: env.SONIC_VOICE_ID,
+    maxSeconds: env.VENDOR_QA_MAX_SECONDS,
+  });
+  return holder.hub;
 }
 
 export async function startServer(): Promise<void> {

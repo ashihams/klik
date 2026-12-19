@@ -97,6 +97,18 @@ variable "default_area" {
   default     = ""
 }
 
+variable "twilio_from_number" {
+  description = "E.164 Twilio number used for outbound vendor calls."
+  type        = string
+  default     = ""
+}
+
+variable "vendor_number_override" {
+  description = "If set, every vendor call goes to this E.164 test number."
+  type        = string
+  default     = ""
+}
+
 variable "demo_max_bridge_seconds" {
   description = "Cap on a bridged call."
   type        = number
@@ -123,7 +135,7 @@ variable "voice_desired_count" {
 variable "image_tag" {
   description = "Voice image tag. Changing it rebuilds and pushes through terraform_data."
   type        = string
-  default     = "stage4"
+  default     = "stage5"
 }
 
 variable "enable_alb" {

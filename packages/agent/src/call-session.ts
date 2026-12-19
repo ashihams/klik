@@ -5,7 +5,10 @@ import { transition, type CallState } from "./fsm.js";
 import { turnLatencyEmf } from "./metrics.js";
 import { buildSystemPrompt, continueCue, goodbyeCue, greetingCue } from "./prompts.js";
 import { SonicSession } from "./sonic-session.js";
-import { runTool } from "./tools.js";
+import { vendorSummaryText } from "./summary.js";
+import { runTool, type ToolRuntime } from "./tools.js";
+import type { VendorCheckManager } from "./vendor-check.js";
+import type { PendingAction, VendorCheck } from "./vendor-types.js";
 
 const log = createLogger();
 
@@ -15,6 +18,9 @@ export interface CallSessionOptions {
   modelId: string;
   voiceId: string;
   maps?: MapsRuntime;
+  vendor?: VendorCheckManager;
+  phone?: string;
+  userCallSid?: string;
   sendJson: (payload: unknown) => void;
   streamSid: () => string;
 }
@@ -22,14 +28,25 @@ export interface CallSessionOptions {
 export class CallSession {
   state: CallState = "GREETING";
   lastAssistantText = "";
+  checkId: string | undefined;
   private sonic: SonicSession | undefined;
   private outbound: string[] = [];
   private speechEndedAt: number | undefined;
   private timer: NodeJS.Timeout | undefined;
+  private holdTimer: NodeJS.Timeout | undefined;
   private rotating = false;
   private closed = false;
+  private pending: PendingAction | undefined;
+  private readonly tools: ToolRuntime;
 
-  constructor(private readonly options: CallSessionOptions) {}
+  constructor(private readonly options: CallSessionOptions) {
+    this.tools = {
+      maps: options.maps,
+      vendor: options.vendor,
+      phone: options.phone,
+      userCallSid: options.userCallSid,
+    };
+  }
 
   async start(): Promise<void> {
     await this.openSonic(greetingCue(this.options.language));
@@ -44,6 +61,17 @@ export class CallSession {
   }
 
   async onDtmf(digit: string): Promise<void> {
+    if (this.pending && (digit === "1" || digit === "2")) {
+      await this.resolvePending(digit === "1");
+      return;
+    }
+    if (digit === "2" && this.checkId && this.options.vendor) {
+      await this.options.vendor.nextCandidate(this.checkId);
+      this.state = "VENDOR_HOLD";
+      await this.speak(t(this.options.language, "pleaseWait"));
+      this.startHold();
+      return;
+    }
     if (digit === "9") {
       this.clearPlayback();
       const repeat = `${t(this.options.language, "repeatPrompt")} ${this.lastAssistantText}`.trim();
@@ -52,11 +80,111 @@ export class CallSession {
     }
   }
 
+  async speakSummary(check: VendorCheck): Promise<void> {
+    this.stopHold();
+    this.state = "LISTENING";
+    if (check.answers?.available === "no") {
+      await this.speak(t(this.options.language, "vendorNoStock"));
+      this.pending = {
+        type: "bridge_to_vendor",
+        checkId: check.checkId,
+        promptKey: "confirmBridge",
+      };
+      this.state = "AWAIT_DTMF";
+      return;
+    }
+    if (check.answers) {
+      await this.speak(vendorSummaryText(this.options.language, check.answers));
+    }
+    await this.speak(t(this.options.language, "confirmBridge"));
+    this.pending = {
+      type: "bridge_to_vendor",
+      checkId: check.checkId,
+      promptKey: "confirmBridge",
+    };
+    this.state = "AWAIT_DTMF";
+  }
+
+  async speakNoAnswer(): Promise<void> {
+    this.stopHold();
+    await this.speak(t(this.options.language, "vendorNoAnswer"));
+    if (this.checkId) {
+      this.pending = {
+        type: "bridge_to_vendor",
+        checkId: this.checkId,
+        promptKey: "confirmBridge",
+      };
+    }
+    this.state = "AWAIT_DTMF";
+  }
+
   async close(): Promise<void> {
     this.closed = true;
     if (this.timer) clearInterval(this.timer);
+    this.stopHold();
     this.outbound = [];
+    if (this.checkId) {
+      await this.options.vendor?.userHungUp(this.checkId);
+    }
     await this.sonic?.close();
+  }
+
+  private async resolvePending(accepted: boolean): Promise<void> {
+    const pending = this.pending;
+    this.pending = undefined;
+    if (!pending || !this.options.vendor) return;
+    this.state = transition(this.state, "dtmf_done");
+    if (pending.type === "propose_vendor_check") {
+      if (!accepted) {
+        await this.options.vendor.decline(pending.checkId);
+        await this.speak(t(this.options.language, "vendorDeclined"));
+        return;
+      }
+      this.checkId = pending.checkId;
+      try {
+        await this.options.vendor.confirm(pending.checkId);
+      } catch (error) {
+        if (error instanceof Error && error.message === "daily vendor check limit reached") {
+          await this.speak(t(this.options.language, "dailyLimit"));
+          return;
+        }
+        throw error;
+      }
+      this.state = "VENDOR_HOLD";
+      await this.speak(t(this.options.language, "pleaseWait"));
+      this.startHold();
+      return;
+    }
+    if (!accepted) {
+      await this.options.vendor.nextCandidate(pending.checkId);
+      this.state = "VENDOR_HOLD";
+      await this.speak(t(this.options.language, "pleaseWait"));
+      this.startHold();
+      return;
+    }
+    try {
+      await this.speak(t(this.options.language, "connectingUser"));
+      await this.options.vendor.bridge(pending.checkId);
+    } catch {
+      await this.speakNoAnswer();
+    }
+  }
+
+  private async speak(text: string): Promise<void> {
+    this.lastAssistantText = text;
+    await this.sonic?.sendText("ASSISTANT", text);
+  }
+
+  private startHold(): void {
+    this.stopHold();
+    this.holdTimer = setInterval(() => {
+      void this.speak(t(this.options.language, "holdPrompt"));
+    }, 10_000);
+  }
+
+  private stopHold(): void {
+    if (this.holdTimer) clearInterval(this.holdTimer);
+    this.holdTimer = undefined;
   }
 
   private createSonic(): SonicSession {
@@ -65,6 +193,7 @@ export class CallSession {
       modelId: this.options.modelId,
       voiceId: this.options.voiceId,
       systemPrompt: buildSystemPrompt(this.options.language),
+      toolRole: "user",
     });
   }
 
@@ -132,19 +261,9 @@ export class CallSession {
           parsed = {};
         }
       }
-      void runTool(name, parsed, this.options.maps)
+      void runTool(name, parsed, this.tools)
         .then((result) => sonic.sendToolResult(id, result).then(() => result))
-        .then((result) => {
-          const ok =
-            typeof result === "object" &&
-            result !== null &&
-            "ok" in result &&
-            (result as { ok?: boolean }).ok === true;
-          if (name === "end_call" && ok) {
-            return sonic.sendText("USER", goodbyeCue(this.options.language));
-          }
-          return undefined;
-        })
+        .then((result) => this.afterTool(name, result))
         .catch((error: unknown) => {
           log.error(
             { err: error instanceof Error ? error.message : "tool failed" },
@@ -153,6 +272,37 @@ export class CallSession {
           return sonic.sendToolResult(id, { ok: false, error: "tool failed" });
         });
     });
+  }
+
+  private async afterTool(name: string, result: unknown): Promise<void> {
+    const ok =
+      typeof result === "object" &&
+      result !== null &&
+      "ok" in result &&
+      (result as { ok?: boolean }).ok === true;
+    if (name === "end_call" && ok) {
+      await this.sonic?.sendText("USER", goodbyeCue(this.options.language));
+    }
+    if (
+      typeof result === "object" &&
+      result !== null &&
+      "pendingAction" in result &&
+      (result as { pendingAction?: PendingAction }).pendingAction
+    ) {
+      const pending = (result as { pendingAction: PendingAction }).pendingAction;
+      this.pending = pending;
+      this.checkId = pending.checkId;
+      this.state = "AWAIT_DTMF";
+      await this.speak(t(this.options.language, pending.promptKey));
+    }
+    if (
+      typeof result === "object" &&
+      result !== null &&
+      "error" in result &&
+      (result as { error?: string }).error === "daily vendor check limit reached"
+    ) {
+      await this.speak(t(this.options.language, "dailyLimit"));
+    }
   }
 
   private flush(): void {

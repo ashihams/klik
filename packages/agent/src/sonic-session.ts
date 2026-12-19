@@ -35,6 +35,7 @@ export interface SonicSessionOptions {
   modelId: string;
   voiceId: string;
   systemPrompt: string;
+  toolRole?: "user" | "vendor";
 }
 
 interface QueueItem {
@@ -84,7 +85,13 @@ export class SonicSession extends EventEmitter {
     this.closed = false;
     this.startedAt = Date.now();
     this.enqueue(sessionStartEvent());
-    this.enqueue(promptStartEvent(this.promptName, this.options.voiceId, toolConfiguration()));
+    this.enqueue(
+      promptStartEvent(
+        this.promptName,
+        this.options.voiceId,
+        toolConfiguration(this.options.toolRole ?? "user"),
+      ),
+    );
     await this.sendTextBlock("SYSTEM", this.options.systemPrompt, false);
     this.enqueue(audioContentStart(this.promptName, this.audioContentName));
     return this.client!.send(

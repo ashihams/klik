@@ -16,6 +16,8 @@ export function buildSystemPrompt(language: SupportedLanguage): string {
       `Open the call with this greeting: ${t("hi", "greeting")}`,
       "If the caller asks for a shop or service, call find_places and read up to 3 options.",
       "Use get_place when you need one shop's details or phone.",
+      "To call a shop, use propose_vendor_check. Never say the call already happened.",
+      "After a vendor summary, use bridge_to_vendor if the caller wants to talk to the shop.",
       "If the caller wants to hang up, call the end_call tool.",
       `If the caller is ending the call, say: ${t("hi", "goodbye")}`,
       "Do not claim you placed a call, bridged a call, or saved a reminder.",
@@ -31,6 +33,8 @@ export function buildSystemPrompt(language: SupportedLanguage): string {
     `Open the call with this greeting: ${t("en", "greeting")}`,
     "If the caller asks for a shop or service, call find_places and read up to 3 options.",
     "Use get_place when you need one shop's details or phone.",
+    "To call a shop, use propose_vendor_check. Never say the call already happened.",
+    "After a vendor summary, use bridge_to_vendor if the caller wants to talk to the shop.",
     "If the caller wants to hang up, call the end_call tool.",
     `If the caller is ending the call, say: ${t("en", "goodbye")}`,
     "Do not claim you placed a call, bridged a call, or saved a reminder.",
@@ -47,4 +51,22 @@ export function continueCue(language: SupportedLanguage): string {
 
 export function goodbyeCue(language: SupportedLanguage): string {
   return `The caller asked to hang up. Speak this goodbye now: ${t(language, "goodbye")}`;
+}
+
+export function buildVendorPrompt(need: string): string {
+  return [
+    "You are Klikn, a female automated assistant calling a shop on behalf of a customer.",
+    "In Hindi, use feminine verb forms for yourself.",
+    "Speak Hindi.",
+    t("hi", "vendorDisclose"),
+    `The customer needs: ${need}.`,
+    "Ask at most 3 questions: availability, price, and delivery with ETA.",
+    "Keep every spoken reply under 25 words.",
+    "When you have the answers, call record_answers.",
+    "Do not promise a booking.",
+  ].join(" ");
+}
+
+export function vendorGreetingCue(): string {
+  return `The shop just answered. Speak this disclosure now: ${t("hi", "vendorDisclose")}`;
 }

@@ -179,6 +179,36 @@ resource "aws_iam_role_policy" "task_maps" {
   policy = data.aws_iam_policy_document.task_maps.json
 }
 
+data "aws_iam_policy_document" "task_vendor" {
+  statement {
+    actions = [
+      "dynamodb:GetItem",
+      "dynamodb:PutItem",
+      "dynamodb:UpdateItem",
+      "dynamodb:Query",
+    ]
+    resources = [
+      var.vendor_checks_table_arn,
+      "${var.vendor_checks_table_arn}/index/vendorCallSid",
+    ]
+  }
+
+  statement {
+    actions = [
+      "sqs:ReceiveMessage",
+      "sqs:DeleteMessage",
+      "sqs:GetQueueAttributes",
+    ]
+    resources = [var.call_events_queue_arn]
+  }
+}
+
+resource "aws_iam_role_policy" "task_vendor" {
+  name   = "${local.name}-vendor"
+  role   = aws_iam_role.task.id
+  policy = data.aws_iam_policy_document.task_vendor.json
+}
+
 resource "aws_ecs_task_definition" "voice" {
   family                   = local.name
   requires_compatibilities = ["FARGATE"]

@@ -40,3 +40,13 @@ variable "public_voice_wss_url" {
   description = "Public wss URL placed in the Stream TwiML."
   type        = string
 }
+
+variable "call_events_queue_url" {
+  description = "SQS queue URL for Twilio status events."
+  type        = string
+}
+
+variable "call_events_queue_arn" {
+  description = "SQS queue ARN for Twilio status events."
+  type        = string
+}
