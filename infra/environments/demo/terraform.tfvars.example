@@ -1,0 +1,5 @@
+project        = "klikn"
+env            = "demo"
+owner          = "replace-with-your-name"
+app_region     = "ap-northeast-1"
+bedrock_region = "ap-northeast-1"

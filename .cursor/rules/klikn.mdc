@@ -1,0 +1,24 @@
+---
+description: Klikn project rules
+alwaysApply: true
+---
+
+- Language: TypeScript strict, Node 20, ESM. Use zod for every external input (Twilio, API, tool args from the model).
+- INFRA: Every AWS resource, IAM policy, parameter, queue, table, role, schedule group, log group and alarm is created by Terraform in /infra (modules + one demo environment). No console clicks, no AWS CLI create commands, no CDK/CloudFormation.
+- App code may only read/write data in Terraform-created resources and create per-user runtime objects (EventBridge one-time schedules, Step Functions executions). It never creates, modifies or deletes infrastructure.
+- No hardcoded ARNs, account ids, regions, model ids, voice ids or secrets. They come from Terraform outputs -> SSM String parameters -> env vars.
+- If a needed AWS feature has no Terraform resource, stop and tell me. Do not script around it until I approve.
+- Before finishing a stage: terraform fmt -check, validate, tflint, and `terraform plan` shows no unexpected diff.
+- Secrets: SSM SecureString, read at startup. Never log secrets, full phone numbers or PINs. Mask phones as +91******1234.
+- Phone numbers are E.164 everywhere (libphonenumber-js).
+- Audio: Twilio = base64 mulaw 8000 Hz mono, 20 ms frames (160 bytes). Sonic input and output rates are set in packages/agent/audio.ts (verify against the Nova Sonic user guide). All resampling and G.711 conversion lives in one tested module.
+- Every external call: timeout, retry with jitter (max 2), structured error log.
+- Tools with side effects (calls, bridge, emergency, reminder create) NEVER execute from model output. The model proposes a PendingAction; the server asks for DTMF confirmation (1=yes, 2=no) and executes only on the DTMF event.
+- Spoken replies under 25 words unless reading a list. Always offer "press 9 to repeat".
+- All user-facing strings live in packages/shared/i18n with keys per language. Never hardcode spoken text in handlers. System prompts for Hindi must state the assistant's gender (Hindi verbs conjugate by speaker gender).
+- Every stage ships with: vitest unit tests, a runnable script in /scripts, and an update to the docs/SPEC.md status table.
+- State machines are explicit (enum + transition table), not implicit in prompts.
+- Do not add features outside the current stage prompt.
+- Cost guardrails: no NAT gateway, no customer-managed KMS keys, no WAF, no Secrets Manager, DynamoDB provisioned 5/5, log retention 3 days, max 8 custom metrics, Guardrails off by default.
+- Every Terraform module is destroyable with one command (S3 force_destroy = true, ECR force_delete = true). Voice module has a voice_desired_count variable (default 0).
+- Enforce DEMO_MAX_BRIDGE_SECONDS, VENDOR_QA_MAX_SECONDS and per-user daily call limits in code.

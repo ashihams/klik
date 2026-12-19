@@ -1,0 +1,32 @@
+.PHONY: build test lint tf-fmt tf-validate plan deploy destroy bootstrap
+
+build:
+	npm run build
+
+test:
+	npm test
+
+lint:
+	npm run lint
+
+tf-fmt:
+	terraform fmt -recursive -check infra
+
+tf-validate: tf-fmt
+	terraform -chdir=infra/bootstrap init -input=false -backend=false
+	terraform -chdir=infra/bootstrap validate
+	terraform -chdir=infra/environments/demo init -input=false -backend=false
+	terraform -chdir=infra/environments/demo validate
+
+bootstrap:
+	terraform -chdir=infra/bootstrap init -input=false
+	terraform -chdir=infra/bootstrap apply
+
+plan:
+	terraform -chdir=infra/environments/demo plan
+
+deploy:
+	terraform -chdir=infra/environments/demo apply
+
+destroy:
+	terraform -chdir=infra/environments/demo destroy
