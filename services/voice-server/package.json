@@ -5,6 +5,8 @@
   "type": "module",
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.940.0",
+    "@aws-sdk/client-scheduler": "^3.940.0",
+    "@aws-sdk/client-sfn": "^3.940.0",
     "@aws-sdk/client-sqs": "^3.940.0",
     "@aws-sdk/client-ssm": "^3.940.0",
     "@aws-sdk/lib-dynamodb": "^3.940.0",

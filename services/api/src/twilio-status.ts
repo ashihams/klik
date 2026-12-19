@@ -2,6 +2,7 @@ import { SendMessageCommand, SQSClient } from "@aws-sdk/client-sqs";
 import { createLogger, withRetry } from "@klikn/shared";
 import twilio from "twilio";
 import { z } from "zod";
+import { completeReminderFromStatus } from "./reminder-callback.js";
 import { loadTwilioAuthToken } from "./ssm.js";
 
 const log = createLogger();
@@ -48,6 +49,10 @@ export async function handler(rawEvent: unknown) {
         ),
       { timeoutMs: 3000, retries: 2 },
     );
+  }
+
+  if (callSid && callStatus) {
+    await completeReminderFromStatus(callSid, callStatus);
   }
 
   log.info({ status: params.CallStatus ?? "unknown" }, "call status");

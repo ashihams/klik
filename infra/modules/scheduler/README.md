@@ -1,5 +1,5 @@
 # scheduler
 
-Stage 7. EventBridge Scheduler group, reminder worker, and Step Functions.
+Stage 7. EventBridge Scheduler group `klikn-reminders`, invoke role, reminder-worker Lambda, and a Standard Step Functions state machine.
 
-Stage 0 leaves this module empty so `terraform validate` can see the layout. Resources are added in the stage named above.
+Runtime code creates and deletes one-time schedules in that group. The worker starts the state machine. The Twilio status Lambda completes the wait-for-task-token step. Log retention is 3 days.

@@ -6,12 +6,14 @@ COPY packages/maps/package.json packages/maps/tsconfig.json packages/maps/
 COPY packages/agent/package.json packages/agent/tsconfig.json packages/agent/
 COPY services/voice-server/package.json services/voice-server/tsconfig.json services/voice-server/
 COPY services/api/package.json services/api/tsconfig.json services/api/
+COPY services/reminder-worker/package.json services/reminder-worker/tsconfig.json services/reminder-worker/
 RUN npm ci
 COPY packages/shared/src packages/shared/src
 COPY packages/maps/src packages/maps/src
 COPY packages/agent/src packages/agent/src
 COPY services/voice-server/src services/voice-server/src
 COPY services/api/src services/api/src
+COPY services/reminder-worker/src services/reminder-worker/src
 RUN npm run build
 
 FROM node:20-slim
@@ -24,6 +26,7 @@ COPY packages/maps/package.json packages/maps/
 COPY packages/agent/package.json packages/agent/
 COPY services/voice-server/package.json services/voice-server/
 COPY services/api/package.json services/api/
+COPY services/reminder-worker/package.json services/reminder-worker/
 RUN npm ci --omit=dev
 COPY --from=build /app/packages/shared/dist packages/shared/dist
 COPY --from=build /app/packages/maps/dist packages/maps/dist

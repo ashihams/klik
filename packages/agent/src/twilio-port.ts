@@ -37,6 +37,12 @@ export function dialNumberTwiml(number: string, actionUrl: string, timeoutSec: n
   return `<?xml version="1.0" encoding="UTF-8"?><Response><Dial timeout="${timeoutSec}" action="${safeAction}" method="POST"><Number>${safeNumber}</Number></Dial></Response>`;
 }
 
+export function reminderStreamTwiml(streamUrl: string, reminderId: string): string {
+  const safeUrl = escapeXml(streamUrl);
+  const safeId = escapeXml(reminderId);
+  return `<?xml version="1.0" encoding="UTF-8"?><Response><Connect><Stream url="${safeUrl}"><Parameter name="role" value="reminder"/><Parameter name="reminderId" value="${safeId}"/></Stream></Connect></Response>`;
+}
+
 function escapeXml(value: string): string {
   return value
     .replaceAll("&", "&amp;")

@@ -50,3 +50,13 @@ variable "call_events_queue_arn" {
   description = "SQS queue ARN for Twilio status events."
   type        = string
 }
+
+variable "reminders_table_name" {
+  description = "Reminders table name for the status callback."
+  type        = string
+}
+
+variable "call_sessions_table_name" {
+  description = "Call sessions table name for the status callback."
+  type        = string
+}

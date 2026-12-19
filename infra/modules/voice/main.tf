@@ -225,6 +225,61 @@ resource "aws_iam_role_policy" "task_contacts" {
   policy = data.aws_iam_policy_document.task_contacts.json
 }
 
+data "aws_caller_identity" "current" {}
+
+data "aws_iam_policy_document" "task_reminders" {
+  statement {
+    actions = [
+      "dynamodb:GetItem",
+      "dynamodb:PutItem",
+      "dynamodb:UpdateItem",
+      "dynamodb:Query",
+      "dynamodb:DeleteItem",
+    ]
+    resources = [
+      var.reminders_table_arn,
+      "${var.reminders_table_arn}/index/status-fireAtUtc",
+      var.call_sessions_table_arn,
+    ]
+  }
+
+  statement {
+    actions = [
+      "scheduler:CreateSchedule",
+      "scheduler:DeleteSchedule",
+      "scheduler:GetSchedule",
+    ]
+    resources = [
+      "arn:${data.aws_partition.current.partition}:scheduler:${var.app_region}:${data.aws_caller_identity.current.account_id}:schedule/${var.schedule_group_name}/*",
+      "arn:${data.aws_partition.current.partition}:scheduler:${var.app_region}:${data.aws_caller_identity.current.account_id}:schedule-group/${var.schedule_group_name}",
+    ]
+  }
+
+  statement {
+    actions   = ["iam:PassRole"]
+    resources = [var.scheduler_role_arn]
+    condition {
+      test     = "StringEquals"
+      variable = "iam:PassedToService"
+      values   = ["scheduler.amazonaws.com"]
+    }
+  }
+
+  statement {
+    actions = [
+      "states:SendTaskSuccess",
+      "states:SendTaskFailure",
+    ]
+    resources = [var.state_machine_arn]
+  }
+}
+
+resource "aws_iam_role_policy" "task_reminders" {
+  name   = "${local.name}-reminders"
+  role   = aws_iam_role.task.id
+  policy = data.aws_iam_policy_document.task_reminders.json
+}
+
 resource "aws_ecs_task_definition" "voice" {
   family                   = local.name
   requires_compatibilities = ["FARGATE"]

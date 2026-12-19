@@ -42,6 +42,7 @@ function bundle(name, entry) {
 
 bundle("twilio-voice", path.join(root, "services", "api", "src", "twilio-voice.ts"));
 bundle("twilio-status", path.join(root, "services", "api", "src", "twilio-status.ts"));
+bundle("reminder-worker", path.join(root, "services", "reminder-worker", "src", "handler.ts"));
 console.log(
-  `Wrote ${path.join(out, "twilio-voice.zip")} and ${path.join(out, "twilio-status.zip")}`,
+  `Wrote ${path.join(out, "twilio-voice.zip")}, ${path.join(out, "twilio-status.zip")}, and ${path.join(out, "reminder-worker.zip")}`,
 );

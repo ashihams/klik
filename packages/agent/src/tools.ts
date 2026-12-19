@@ -3,6 +3,7 @@ import type { SupportedLanguage } from "@klikn/shared";
 import { z } from "zod";
 import { matchContacts, primaryEmergency } from "./contact-match.js";
 import type { ContactMatch, ContactStore } from "./contact-types.js";
+import type { ReminderManager } from "./reminder-manager.js";
 import type { VendorCheckManager } from "./vendor-check.js";
 import type { PendingAction, VendorCandidate } from "./vendor-types.js";
 
@@ -48,6 +49,21 @@ export const callContactArgsSchema = z
   .strict();
 
 export const emergencyArgsSchema = z.object({}).strict();
+
+export const createReminderArgsSchema = z
+  .object({
+    text: z.string().min(1),
+    whenLocalIso: z.string().min(1),
+  })
+  .strict();
+
+export const listRemindersArgsSchema = z.object({}).strict();
+
+export const cancelReminderArgsSchema = z
+  .object({
+    reminderId: z.string().min(1).optional(),
+  })
+  .strict();
 
 export const recordAnswersSchema = z
   .object({
@@ -156,6 +172,41 @@ export const USER_TOOLS: ToolDefinition[] = [
     },
   },
   {
+    name: "create_reminder",
+    description:
+      "Propose a reminder. text is what to remember. whenLocalIso is a future local ISO time. Returns a pending action until DTMF 1.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        text: { type: "string" },
+        whenLocalIso: { type: "string" },
+      },
+      required: ["text", "whenLocalIso"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "list_reminders",
+    description: "List the caller's scheduled reminders.",
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "cancel_reminder",
+    description:
+      "Propose cancelling a reminder. Returns a pending action. The server deletes it only after DTMF 1.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        reminderId: { type: "string" },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
     name: "end_call",
     description: "Stub hang-up request. Stage 3 records the request and does not drop the call.",
     inputSchema: {
@@ -198,6 +249,7 @@ export interface ToolRuntime {
   lastContacts?: ContactMatch[];
   contacts?: ContactStore;
   language?: SupportedLanguage;
+  reminders?: ReminderManager;
   onAnswers?: (checkId: string, answers: z.infer<typeof recordAnswersSchema>) => Promise<void>;
   checkId?: string;
 }
@@ -348,6 +400,63 @@ export async function runTool(
       number: contact.number,
       name: contact.name,
       promptKey: "confirmEmergency",
+    };
+    return { ok: true, pendingAction: pending };
+  }
+  if (name === "create_reminder") {
+    if (!runtime.reminders || !runtime.phone) {
+      return { ok: false, error: "reminders unavailable" };
+    }
+    const args = createReminderArgsSchema.parse(rawArgs ?? {});
+    try {
+      const proposed = await runtime.reminders.propose({
+        phone: runtime.phone,
+        text: args.text,
+        whenLocalIso: args.whenLocalIso,
+        language: runtime.language ?? "hi",
+      });
+      const pending: PendingAction = {
+        type: "create_reminder",
+        reminderId: proposed.reminderId,
+        text: proposed.text,
+        fireAtUtc: proposed.fireAtUtc,
+        when: proposed.when,
+        promptKey: "confirmReminder",
+        promptVars: { text: proposed.text, when: proposed.when },
+      };
+      return { ok: true, pendingAction: pending };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : "reminder failed" };
+    }
+  }
+  if (name === "list_reminders") {
+    listRemindersArgsSchema.parse(rawArgs ?? {});
+    if (!runtime.reminders || !runtime.phone) {
+      return { ok: false, error: "reminders unavailable" };
+    }
+    const reminders = await runtime.reminders.list(runtime.phone);
+    return {
+      ok: true,
+      reminders: reminders.map((row) => ({
+        reminderId: row.reminderId,
+        text: row.text,
+        fireAtUtc: row.fireAtUtc,
+        status: row.status,
+      })),
+    };
+  }
+  if (name === "cancel_reminder") {
+    if (!runtime.reminders || !runtime.phone) {
+      return { ok: false, error: "reminders unavailable" };
+    }
+    const args = cancelReminderArgsSchema.parse(rawArgs ?? {});
+    const open = await runtime.reminders.list(runtime.phone);
+    const reminderId = args.reminderId ?? (open.length === 1 ? open[0]?.reminderId : undefined);
+    if (!reminderId) return { ok: false, error: "reminder id required" };
+    const pending: PendingAction = {
+      type: "cancel_reminder",
+      reminderId,
+      promptKey: "confirmCancelReminder",
     };
     return { ok: true, pendingAction: pending };
   }

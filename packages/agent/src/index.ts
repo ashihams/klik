@@ -28,7 +28,24 @@ export { transitionVendor, VENDOR_STATES } from "./vendor-fsm.js";
 export { MemoryVendorStore } from "./vendor-types.js";
 export type { PendingAction, VendorCheck, VendorStore, VendorAnswers } from "./vendor-types.js";
 export { VendorSession } from "./vendor-session.js";
-export { conferenceTwiml, dialNumberTwiml, vendorStreamTwiml } from "./twilio-port.js";
+export {
+  conferenceTwiml,
+  dialNumberTwiml,
+  reminderStreamTwiml,
+  vendorStreamTwiml,
+} from "./twilio-port.js";
+export { ReminderManager } from "./reminder-manager.js";
+export { ReminderSession } from "./reminder-session.js";
+export { transitionReminder, REMINDER_EVENTS } from "./reminder-fsm.js";
+export { parseReminderTime, scheduleAt, spokenWhen } from "./reminder-time.js";
+export { MemoryReminderStore, MemorySchedulePort } from "./reminder-types.js";
+export type {
+  ReminderRecord,
+  ReminderStatus,
+  ReminderStore,
+  ScheduleInput,
+  SchedulePort,
+} from "./reminder-types.js";
 export type { TwilioPort, CreateVendorCallInput, SendSmsInput } from "./twilio-port.js";
 export { vendorSummaryText } from "./summary.js";
 export { matchContacts, primaryEmergency } from "./contact-match.js";

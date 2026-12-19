@@ -123,6 +123,8 @@ resource "aws_lambda_function" "status" {
       PUBLIC_API_URL          = local.public_api_url
       TWILIO_AUTH_TOKEN_PARAM = "/klikn/twilio/auth_token"
       CALL_EVENTS_QUEUE_URL   = var.call_events_queue_url
+      TABLE_REMINDERS         = var.reminders_table_name
+      TABLE_CALL_SESSIONS     = var.call_sessions_table_name
     }
   }
 
