@@ -140,6 +140,45 @@ resource "aws_iam_role_policy" "task_bedrock" {
   policy = data.aws_iam_policy_document.task_bedrock.json
 }
 
+data "aws_iam_policy_document" "task_maps" {
+  statement {
+    actions = [
+      "geo-places:SearchText",
+      "geo-places:GetPlace",
+      "geo-places:Geocode",
+    ]
+    resources = [
+      "arn:${data.aws_partition.current.partition}:geo-places:${var.app_region}::provider/default",
+    ]
+  }
+
+  statement {
+    actions = [
+      "geo-routes:CalculateRoutes",
+      "geo-routes:CalculateRouteMatrix",
+    ]
+    resources = [
+      "arn:${data.aws_partition.current.partition}:geo-routes:${var.app_region}::provider/default",
+    ]
+  }
+
+  statement {
+    actions   = ["translate:TranslateText"]
+    resources = ["*"]
+  }
+
+  statement {
+    actions   = ["dynamodb:GetItem"]
+    resources = [var.users_table_arn]
+  }
+}
+
+resource "aws_iam_role_policy" "task_maps" {
+  name   = "${local.name}-maps"
+  role   = aws_iam_role.task.id
+  policy = data.aws_iam_policy_document.task_maps.json
+}
+
 resource "aws_ecs_task_definition" "voice" {
   family                   = local.name
   requires_compatibilities = ["FARGATE"]

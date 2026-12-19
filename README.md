@@ -4,7 +4,7 @@ Voice assistant for feature phones. A person calls a normal phone number and tal
 
 Build spec: [docs/SPEC.md](docs/SPEC.md). Product notes from the earlier one-pager are in `klik spec.pdf`. Where they disagree, `docs/SPEC.md` wins.
 
-Stages 0 through 3 are written. None of them have been applied. AWS credentials on this machine were rejected, so the state bucket, VPC, tables, parameters, budget, voice service, and API do not exist yet. The Twilio account has no incoming phone number, so the real-phone tests cannot run yet.
+Stages 0 through 4 are written. None of them have been applied. AWS credentials on this machine were rejected, so the state bucket, VPC, tables, parameters, budget, voice service, and API do not exist yet. The Twilio account has no incoming phone number, so the real-phone tests cannot run yet.
 
 After credentials work:
 
@@ -38,5 +38,15 @@ npx tsx scripts/sonic-probe.ts path/to/clip.wav
 ```
 
 With `ECHO_MODE=0`, the voice server opens one Sonic session per call, speaks the i18n greeting, resamples Twilio 8 kHz mu-law to 16 kHz PCM, and plays 24 kHz Sonic audio back as 20 ms mu-law frames. Barge-in sends Twilio `clear`. Press 9 to repeat. Sessions rotate before the 8-minute Bedrock limit.
+
+## Stage 4 maps compare
+
+Set `DEFAULT_CITY` and `DEFAULT_AREA`, then:
+
+```bash
+npx tsx scripts/maps-compare.ts
+```
+
+The script runs 10 fixture queries against Amazon Location and, if `MAPS_GOOGLE_KEY` is set, Google. Pick Amazon Location when 8 of 10 queries resolve. Place search uses the caller profile city and area when a users row exists, otherwise the default city and area. Results are cached in process memory for 24 hours. The Stage 1 decision left out the DynamoDB cache table.
 
 `make deploy` runs `node scripts/build-lambdas.mjs`, then `terraform apply`. The voice image push is a `terraform_data` local-exec of `scripts/push-image.sh`, triggered by `image_tag`.

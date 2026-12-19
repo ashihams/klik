@@ -1,0 +1,19 @@
+{
+  "name": "@klikn/maps",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@aws-sdk/client-geo-places": "^3.940.0",
+    "@aws-sdk/client-geo-routes": "^3.940.0",
+    "@aws-sdk/client-translate": "^3.940.0",
+    "@klikn/shared": "0.0.0",
+    "zod": "^4.1.13"
+  }
+}

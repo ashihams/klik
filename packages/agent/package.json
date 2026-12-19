@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "^3.940.0",
+    "@klikn/maps": "0.0.0",
     "@klikn/shared": "0.0.0",
     "@smithy/node-http-handler": "^4.4.5",
     "zod": "^4.1.13"
