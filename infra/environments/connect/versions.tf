@@ -6,6 +6,10 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 6.75"
     }
+    awscc = {
+      source  = "hashicorp/awscc"
+      version = "~> 1.112"
+    }
     random = {
       source  = "hashicorp/random"
       version = "~> 3.6"
@@ -32,4 +36,9 @@ provider "aws" {
       owner   = var.owner
     }
   }
+}
+
+# Lex bot, version, alias and the Connect bot association (modules/connect/lex.tf).
+provider "awscc" {
+  region = var.region
 }

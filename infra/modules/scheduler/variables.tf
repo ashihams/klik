@@ -1,24 +1,12 @@
-variable "project" {
-  description = "Project tag."
+variable "name" {
+  description = "Name prefix, for example klikn-connect."
   type        = string
-  default     = "klikn"
-}
-
-variable "env" {
-  description = "Environment name."
-  type        = string
-  default     = "demo"
 }
 
 variable "tags" {
   description = "Extra tags."
   type        = map(string)
   default     = {}
-}
-
-variable "app_region" {
-  description = "Region for the worker, schedules, and state machine."
-  type        = string
 }
 
 variable "worker_zip_path" {
@@ -36,32 +24,40 @@ variable "reminders_table_arn" {
   type        = string
 }
 
-variable "call_sessions_table_name" {
-  description = "Call sessions table name."
+variable "connect_instance_id" {
+  description = "Connect instance that places the reminder call."
   type        = string
 }
 
-variable "call_sessions_table_arn" {
-  description = "Call sessions table ARN."
+variable "connect_instance_arn" {
+  description = "Connect instance ARN, for the StartOutboundVoiceContact permission."
   type        = string
 }
 
-variable "public_voice_wss_url" {
-  description = "Public media stream URL placed in reminder TwiML."
+variable "source_phone_number" {
+  description = "Claimed Connect number used as caller ID, E.164."
   type        = string
 }
 
-variable "public_api_url" {
-  description = "Public API URL used as the Twilio status callback."
+variable "reminder_flow_id" {
+  description = "Outbound reminder contact flow id."
   type        = string
 }
 
-variable "twilio_from_number" {
-  description = "E.164 Twilio number used for outbound reminder calls."
-  type        = string
+variable "answer_wait_seconds" {
+  description = "How long the state machine waits for the keypad answer before it counts as missed."
+  type        = number
+  default     = 120
 }
 
-variable "status_lambda_role_name" {
-  description = "API Lambda role that receives the reminder task-token callback permissions."
-  type        = string
+variable "retry_after_seconds" {
+  description = "Wait before the single retry call."
+  type        = number
+  default     = 300
+}
+
+variable "log_retention_days" {
+  description = "Worker log retention."
+  type        = number
+  default     = 3
 }

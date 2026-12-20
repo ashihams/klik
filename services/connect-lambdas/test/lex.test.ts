@@ -1,15 +1,24 @@
-import { t } from "@klikn/shared";
 import { describe, expect, it } from "vitest";
-import { close, elicitIntent, languageOf, parseLexEvent } from "../src/lex.js";
+import {
+  close,
+  CONVERSE_INTENT,
+  dtmfAttributes,
+  elicitUtterance,
+  isDtmf,
+  languageOf,
+  parseLexEvent,
+  UTTERANCE_SLOT,
+} from "../src/lex.js";
 
 const base = {
   sessionId: "contact-1",
   inputTranscript: "पास में मेडिकल स्टोर",
   invocationSource: "DialogCodeHook",
+  inputMode: "Speech",
   bot: { id: "BOT1", localeId: "hi_IN" },
   sessionState: {
-    intent: { name: "FindPlaces", state: "InProgress" },
-    sessionAttributes: { known: "true" },
+    intent: { name: CONVERSE_INTENT, state: "InProgress" },
+    sessionAttributes: { contactId: "contact-1" },
   },
 };
 
@@ -25,17 +34,33 @@ describe("lex code hook helpers", () => {
     expect(() => parseLexEvent({ ...base, bot: { id: "BOT1" } })).toThrow();
   });
 
-  it("builds ElicitIntent and Close responses with plain text and kept attributes", () => {
-    const keep = { known: "true" };
-    const elicit = elicitIntent(t("hi", "connectNotReady"), keep);
-    expect(elicit.sessionState.dialogAction.type).toBe("ElicitIntent");
-    expect(elicit.sessionState.sessionAttributes).toEqual(keep);
-    expect(elicit.messages[0]).toEqual({
-      contentType: "PlainText",
-      content: t("hi", "connectNotReady"),
-    });
+  it("detects keypad input", () => {
+    expect(isDtmf(parseLexEvent(base))).toBe(false);
+    expect(isDtmf(parseLexEvent({ ...base, inputMode: "DTMF", inputTranscript: "1" }))).toBe(true);
+  });
 
-    const done = close("Goodbye", t("hi", "connectGoodbye"));
-    expect(done.sessionState.intent).toEqual({ name: "Goodbye", state: "Fulfilled" });
+  it("elicits the free-form slot so every input reaches the code hook", () => {
+    const response = elicitUtterance("नमस्ते", { contactId: "contact-1" });
+    expect(response.sessionState.dialogAction).toEqual({
+      type: "ElicitSlot",
+      slotToElicit: UTTERANCE_SLOT,
+    });
+    expect(response.sessionState.intent.slots).toEqual({ [UTTERANCE_SLOT]: null });
+    expect(response.messages).toEqual([{ contentType: "PlainText", content: "नमस्ते" }]);
+  });
+
+  it("closes with the action attribute for the contact flow and no empty messages", () => {
+    const response = close("", { action: "hangup" });
+    expect(response.sessionState.dialogAction.type).toBe("Close");
+    expect(response.sessionState.intent.state).toBe("Fulfilled");
+    expect(response.sessionState.sessionAttributes).toEqual({ action: "hangup" });
+    expect(response.messages).toEqual([]);
+  });
+
+  it("asks for one key normally and up to 8 digits ending in # for a PIN", () => {
+    const scope = `${CONVERSE_INTENT}:${UTTERANCE_SLOT}`;
+    expect(dtmfAttributes("input")[`x-amz-lex:dtmf:max-length:${scope}`]).toBe("1");
+    expect(dtmfAttributes("pin")[`x-amz-lex:dtmf:max-length:${scope}`]).toBe("8");
+    expect(dtmfAttributes("pin")[`x-amz-lex:dtmf:end-character:${scope}`]).toBe("#");
   });
 });

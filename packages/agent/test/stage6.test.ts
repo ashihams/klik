@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { ContactDialer } from "../src/contact-call.js";
+import { CallGuard } from "../src/call-guard.js";
 import { matchContacts, primaryEmergency } from "../src/contact-match.js";
 import { MemoryContactStore, type ContactRecord } from "../src/contact-types.js";
-import { dialNumberTwiml, type TwilioPort } from "../src/twilio-port.js";
 import { hashPin, pinMatches } from "../src/pin.js";
 import { runTool } from "../src/tools.js";
 
@@ -41,27 +40,6 @@ const contacts: ContactRecord[] = [
   },
 ];
 
-class FakeTwilio implements TwilioPort {
-  updated: Array<{ sid: string; twiml: string }> = [];
-  texts: string[] = [];
-
-  async createVendorCall(): Promise<string> {
-    return "CA1";
-  }
-
-  async updateCallTwiml(callSid: string, twiml: string): Promise<void> {
-    this.updated.push({ sid: callSid, twiml });
-  }
-
-  async hangup(): Promise<void> {
-    return;
-  }
-
-  async sendSms(input: { body: string }): Promise<void> {
-    this.texts.push(input.body);
-  }
-}
-
 describe("stage 6 contacts", () => {
   it("matches Hindi relation beti to the daughter", () => {
     const matches = matchContacts(contacts, "meri beti ko phone lagao", "hi");
@@ -88,19 +66,10 @@ describe("stage 6 contacts", () => {
     expect(primaryEmergency(contacts)?.contactId).toBe("emergency");
   });
 
-  it("dials only through ContactDialer and builds Dial TwiML with an action URL", async () => {
-    const twilio = new FakeTwilio();
-    const dialer = new ContactDialer({
-      twilio,
-      fromNumber: "+919800000001",
-      actionUrl: "https://api.example/twilio/voice",
-    });
-    await dialer.dial(phone, "CAuser", "+919800000011");
-    expect(twilio.updated[0]?.twiml).toContain("<Dial");
-    expect(twilio.updated[0]?.twiml).toContain("https://api.example/twilio/voice");
-    expect(dialNumberTwiml("+919800000011", "https://api.example/twilio/voice", 25)).toContain(
-      'timeout="25"',
-    );
+  it("approves a transfer only through CallGuard, in E.164", async () => {
+    const guard = new CallGuard();
+    expect(await guard.approve(phone, "098000 00011")).toBe("+919800000011");
+    await expect(guard.approve(phone, "not a number")).rejects.toThrow();
   });
 
   it("checks a hashed PIN without storing the raw PIN", () => {

@@ -3,15 +3,15 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildDemoReadyReport, seedEnvReady } from "@klikn/agent";
-import { maskPhone, withRetry } from "@klikn/shared";
+import { maskPhone } from "@klikn/shared";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 loadDotEnv(path.join(root, ".env"));
 
-const region = process.env.APP_REGION ?? "ap-northeast-1";
-const awsOk = await checkAws(region);
-const twilio = await checkTwilio();
 const outputs = readTerraformOutputs();
+const region = stringOutput(outputs.region) ?? process.env.APP_REGION ?? "us-east-1";
+process.env.APP_REGION ??= region;
+const awsOk = checkAws(region);
 fillTableEnv(outputs);
 
 const tablesReady = Boolean(
@@ -23,11 +23,7 @@ if (awsOk && tablesReady && seedReady) {
   const seeded = spawnSync(
     process.execPath,
     ["--import", "tsx", path.join(root, "scripts", "seed.ts")],
-    {
-      cwd: root,
-      stdio: "inherit",
-      env: process.env,
-    },
+    { cwd: root, stdio: "inherit", env: process.env },
   );
   if (seeded.status !== 0) {
     console.error("seed failed");
@@ -37,28 +33,28 @@ if (awsOk && tablesReady && seedReady) {
   console.log("seed skipped until AWS, tables, and seed phones are ready");
 }
 
+const phoneNumber = stringOutput(outputs.phone_number);
 const report = buildDemoReadyReport({
   awsOk,
-  twilioOk: twilio.ok,
-  twilioNumberCount: twilio.numbers,
+  connectInstanceId: stringOutput(outputs.connect_instance_id),
+  phoneNumber,
+  botAliasSet: Boolean(stringOutput(outputs.inbound_flow_id)),
   tablesReady,
   seedReady,
-  voiceDesiredCount: numberOutput(outputs.voice_desired_count),
-  publicApiUrl: stringOutput(outputs.api_url) ?? process.env.PUBLIC_API_URL,
-  publicWssUrl: stringOutput(outputs.voice_wss_url) ?? process.env.PUBLIC_VOICE_WSS_URL,
 });
 
 for (const line of report.lines) {
   console.log(line);
 }
 
+if (phoneNumber) console.log(`Klikn number: ${maskPhone(phoneNumber)}`);
 if (process.env.SEED_USER_PHONE) {
   console.log(`Seed user: ${maskPhone(process.env.SEED_USER_PHONE)}`);
 }
 
 console.log(report.ready ? "demo-ready: yes" : "demo-ready: no");
 console.log(
-  "Pre-warm: confirm Bedrock model access, top up Twilio, verify test phones, then scripts/voice-up.sh",
+  "Pre-warm: confirm Bedrock model access, allow +91 outbound in Connect, confirm the alarm email, then call the number.",
 );
 process.exit(report.ready ? 0 : 1);
 
@@ -72,45 +68,15 @@ function loadDotEnv(file: string): void {
   }
 }
 
-async function checkAws(appRegion: string): Promise<boolean> {
+function checkAws(appRegion: string): boolean {
   const result = spawnSync("aws", ["sts", "get-caller-identity", "--region", appRegion], {
     encoding: "utf8",
   });
   return result.status === 0;
 }
 
-async function checkTwilio(): Promise<{ ok: boolean; numbers: number }> {
-  const sid = process.env.TWILIO_ACCOUNT_SID;
-  const token = process.env.TWILIO_AUTH_TOKEN;
-  if (!sid || !token) return { ok: false, numbers: 0 };
-  try {
-    const auth = Buffer.from(`${sid}:${token}`).toString("base64");
-    const account = await withRetry(
-      () =>
-        fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}.json`, {
-          headers: { Authorization: `Basic ${auth}` },
-        }),
-      { timeoutMs: 5000, retries: 2 },
-    );
-    if (!account.ok) return { ok: false, numbers: 0 };
-    const listed = await withRetry(
-      () =>
-        fetch(
-          `https://api.twilio.com/2010-04-01/Accounts/${sid}/IncomingPhoneNumbers.json?PageSize=20`,
-          { headers: { Authorization: `Basic ${auth}` } },
-        ),
-      { timeoutMs: 5000, retries: 2 },
-    );
-    if (!listed.ok) return { ok: true, numbers: 0 };
-    const body = (await listed.json()) as { incoming_phone_numbers?: unknown[] };
-    return { ok: true, numbers: body.incoming_phone_numbers?.length ?? 0 };
-  } catch {
-    return { ok: false, numbers: 0 };
-  }
-}
-
 function readTerraformOutputs(): Record<string, { value?: unknown }> {
-  const result = spawnSync("terraform", ["-chdir=infra/environments/demo", "output", "-json"], {
+  const result = spawnSync("terraform", ["-chdir=infra/environments/connect", "output", "-json"], {
     cwd: root,
     encoding: "utf8",
   });
@@ -129,20 +95,8 @@ function fillTableEnv(outputs: Record<string, { value?: unknown }>): void {
   process.env.TABLE_USERS ??= names.users;
   process.env.TABLE_CONTACTS ??= names.contacts;
   process.env.TABLE_REMINDERS ??= names.reminders;
-  const stateMachine = stringOutput(outputs.reminder_state_machine_arn);
-  if (stateMachine) process.env.REMINDER_STATE_MACHINE_ARN ??= stateMachine;
-  const group = stringOutput(outputs.reminder_schedule_group);
-  if (group) process.env.REMINDER_SCHEDULE_GROUP ??= group;
-  const worker = stringOutput(outputs.reminder_worker_arn);
-  if (worker) process.env.REMINDER_WORKER_ARN ??= worker;
-  const role = stringOutput(outputs.reminder_scheduler_role_arn);
-  if (role) process.env.REMINDER_SCHEDULER_ROLE_ARN ??= role;
 }
 
 function stringOutput(entry: { value?: unknown } | undefined): string | undefined {
-  return typeof entry?.value === "string" ? entry.value : undefined;
-}
-
-function numberOutput(entry: { value?: unknown } | undefined): number | undefined {
-  return typeof entry?.value === "number" ? entry.value : undefined;
+  return typeof entry?.value === "string" && entry.value !== "" ? entry.value : undefined;
 }

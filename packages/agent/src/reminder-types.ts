@@ -20,7 +20,7 @@ export interface ReminderRecord {
   scheduleName: string;
   language: "hi" | "en";
   taskToken?: string;
-  callSid?: string;
+  contactId?: string;
 }
 
 export interface ReminderStore {

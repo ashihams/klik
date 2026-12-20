@@ -6,6 +6,5 @@
   "call_sessions": { "read": 5, "write": 5 },
   "nav_sessions": { "read": 5, "write": 5 },
   "vendor_checks": { "read": 5, "write": 5 },
-  "vendor_checks_gsi": { "read": 5, "write": 5 },
   "call_log": { "read": 5, "write": 5 }
 }

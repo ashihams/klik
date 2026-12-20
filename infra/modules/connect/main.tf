@@ -1,24 +1,15 @@
 data "aws_caller_identity" "current" {}
 
-data "aws_partition" "current" {}
-
-data "aws_region" "current" {}
-
 locals {
-  intents = jsondecode(file("${path.module}/intents.json"))
+  # Intent name -> Lex locale -> sample utterances.
+  intents      = jsondecode(file("${path.module}/intents.json"))
+  slot_prompts = jsondecode(file("${path.module}/slot-prompts.json"))
 
-  # One Lex intent per (intent, locale) pair, for every locale in lex_locales.
-  intent_locales = merge([
-    for intent, by_locale in local.intents : {
-      for locale, utterances in by_locale : "${intent}.${locale}" => {
-        intent     = intent
-        locale     = locale
-        utterances = utterances
-      } if contains(keys(var.lex_locales), locale)
-    }
-  ]...)
-
-  lex_bot_alias_arn = var.lex_bot_alias_id == "" ? "" : "arn:${data.aws_partition.current.partition}:lex:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:bot-alias/${aws_lexv2models_bot.this.id}/${var.lex_bot_alias_id}"
+  voice = {
+    language_code = var.flow_language_code
+    voice_id      = var.flow_voice_id
+    voice_engine  = var.flow_voice_engine
+  }
 }
 
 # Connect writes contact flow logs to /aws/connect/<instance alias>. Creating the
@@ -96,28 +87,50 @@ resource "aws_connect_lambda_function_association" "this" {
 }
 
 resource "aws_connect_contact_flow" "inbound" {
-  count = var.lex_bot_alias_id == "" ? 0 : 1
-
   instance_id = aws_connect_instance.this.id
   name        = "${var.name}-inbound"
-  description = "Hindi inbound flow: voice, profile lookup, greeting, Lex bot."
+  description = "Inbound: voice, profile lookup, Lex conversation, transfer, shop hold loop."
   type        = "CONTACT_FLOW"
-  content = templatefile("${path.module}/flows/inbound.json.tftpl", {
-    language_code      = var.flow_language_code
-    voice_id           = var.flow_voice_id
-    voice_engine       = var.flow_voice_engine
-    profile_lookup_arn = var.profile_lookup_lambda_arn
-    lex_bot_alias_arn  = local.lex_bot_alias_arn
-  })
+  content = templatefile("${path.module}/flows/inbound.json.tftpl", merge(local.voice, {
+    profile_lookup_arn    = var.lambda_function_arns["profile-lookup"]
+    vendor_events_arn     = var.lambda_function_arns["vendor-events"]
+    lex_bot_alias_arn     = awscc_lex_bot_alias.live.arn
+    transfer_ring_seconds = tostring(var.transfer_ring_seconds)
+  }))
+  tags = var.tags
+
+  depends_on = [aws_connect_lambda_function_association.this, awscc_connect_integration_association.lex]
+}
+
+resource "aws_connect_contact_flow" "vendor" {
+  instance_id = aws_connect_instance.this.id
+  name        = "${var.name}-vendor"
+  description = "Outbound shop Q&A: disclosure, Lex conversation as the vendor role."
+  type        = "CONTACT_FLOW"
+  content = templatefile("${path.module}/flows/vendor.json.tftpl", merge(local.voice, {
+    vendor_events_arn = var.lambda_function_arns["vendor-events"]
+    lex_bot_alias_arn = awscc_lex_bot_alias.live.arn
+  }))
+  tags = var.tags
+
+  depends_on = [aws_connect_lambda_function_association.this, awscc_connect_integration_association.lex]
+}
+
+resource "aws_connect_contact_flow" "reminder" {
+  instance_id = aws_connect_instance.this.id
+  name        = "${var.name}-reminder"
+  description = "Outbound reminder call: read the reminder, keypad 1 done, 2 snooze, 9 repeat."
+  type        = "CONTACT_FLOW"
+  content = templatefile("${path.module}/flows/reminder.json.tftpl", merge(local.voice, {
+    reminder_result_arn = var.lambda_function_arns["reminder-result"]
+  }))
   tags = var.tags
 
   depends_on = [aws_connect_lambda_function_association.this]
 }
 
 resource "aws_connect_phone_number_contact_flow_association" "inbound" {
-  count = var.lex_bot_alias_id == "" ? 0 : 1
-
   instance_id     = aws_connect_instance.this.id
   phone_number_id = aws_connect_phone_number.this.id
-  contact_flow_id = aws_connect_contact_flow.inbound[0].contact_flow_id
+  contact_flow_id = aws_connect_contact_flow.inbound.contact_flow_id
 }

@@ -27,7 +27,13 @@ function run(command, args) {
   }
 }
 
-const functions = ["profile-lookup", "fulfillment"];
+const functions = [
+  "profile-lookup",
+  "agent-turn",
+  "vendor-events",
+  "reminder-result",
+  "reminder-worker",
+];
 
 for (const name of functions) {
   const work = path.join(out, name);

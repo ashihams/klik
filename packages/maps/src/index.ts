@@ -20,7 +20,7 @@ export type {
 } from "./types.js";
 
 // Place names and route steps stay in the provider's language. The Hindi
-// system prompt tells Sonic to say them in Hindi.
+// system prompt tells the model to say them in Hindi.
 export interface MapsRuntime {
   provider: MapsProvider;
   bias: PlaceBias;

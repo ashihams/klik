@@ -24,7 +24,7 @@ output "phone_number" {
 }
 
 output "inbound_flow_id" {
-  description = "Inbound flow id. Empty until lex_bot_alias_id is set."
+  description = "Inbound flow id, associated with the number."
   value       = module.connect.inbound_flow_id
 }
 
@@ -33,14 +33,44 @@ output "lex_bot_id" {
   value       = module.connect.lex_bot_id
 }
 
-output "lex_locale_ids" {
-  description = "Lex locale ids, space separated."
-  value       = module.connect.lex_locale_ids
+output "lex_bot_version" {
+  description = "Lex bot version the live alias points to."
+  value       = module.connect.lex_bot_version
 }
 
-output "fulfillment_lambda_arn" {
-  description = "Lex code hook Lambda ARN, set on the bot alias by release-bot.sh."
-  value       = aws_lambda_function.this["fulfillment"].arn
+output "lex_bot_alias_arn" {
+  description = "ARN of the live Lex alias used by the contact flows."
+  value       = module.connect.lex_bot_alias_arn
+}
+
+output "vendor_flow_id" {
+  description = "Outbound shop Q&A flow id."
+  value       = module.connect.vendor_flow_id
+}
+
+output "reminder_flow_id" {
+  description = "Outbound reminder flow id."
+  value       = module.connect.reminder_flow_id
+}
+
+output "agent_lambda_arn" {
+  description = "Lex code hook Lambda ARN (agent-turn)."
+  value       = aws_lambda_function.agent_turn.arn
+}
+
+output "reminder_worker_arn" {
+  description = "Reminder worker Lambda ARN, for scripts/fire-reminder.ts."
+  value       = module.scheduler.worker_arn
+}
+
+output "kill_switch_parameter" {
+  description = "SSM parameter flipped by scripts/kill-switch.sh."
+  value       = aws_ssm_parameter.kill_switch.name
+}
+
+output "alarm_topic_arn" {
+  description = "SNS topic for alarms. Confirm the email subscription after the first apply."
+  value       = aws_sns_topic.alarms.arn
 }
 
 output "table_names" {

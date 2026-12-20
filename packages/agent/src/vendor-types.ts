@@ -19,13 +19,16 @@ export interface VendorCheck {
   checkId: string;
   phone: string;
   query: string;
+  language: "hi" | "en";
   candidates: VendorCandidate[];
   chosenPlaceId: string;
-  userCallSid: string;
-  vendorCallSid?: string;
+  userContactId: string;
+  vendorContactId?: string;
+  vendorNumber?: string;
+  dialedAt?: number;
+  answeredAt?: number;
   answers?: VendorAnswers;
   status: VendorState;
-  redials: number;
   ttl: number;
 }
 
@@ -84,27 +87,17 @@ export type PendingAction =
 export interface VendorStore {
   put(check: VendorCheck): Promise<void>;
   get(checkId: string): Promise<VendorCheck | undefined>;
-  getByVendorCallSid(callSid: string): Promise<VendorCheck | undefined>;
 }
 
 export class MemoryVendorStore implements VendorStore {
   private readonly byId = new Map<string, VendorCheck>();
 
   async put(check: VendorCheck): Promise<void> {
-    this.byId.set(check.checkId, { ...check, candidates: [...check.candidates] });
+    this.byId.set(check.checkId, structuredClone(check));
   }
 
   async get(checkId: string): Promise<VendorCheck | undefined> {
     const found = this.byId.get(checkId);
-    return found ? { ...found, candidates: [...found.candidates] } : undefined;
-  }
-
-  async getByVendorCallSid(callSid: string): Promise<VendorCheck | undefined> {
-    for (const check of this.byId.values()) {
-      if (check.vendorCallSid === callSid) {
-        return { ...check, candidates: [...check.candidates] };
-      }
-    }
-    return undefined;
+    return found ? structuredClone(found) : undefined;
   }
 }

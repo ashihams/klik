@@ -41,7 +41,7 @@ locals {
       gsi_range = "fireAtUtc"
     }
     call_sessions = {
-      hash_key  = "callSid"
+      hash_key  = "contactId"
       range_key = ""
       ttl       = true
       gsi_name  = ""
@@ -60,12 +60,12 @@ locals {
       hash_key  = "checkId"
       range_key = ""
       ttl       = true
-      gsi_name  = "vendorCallSid"
-      gsi_hash  = "vendorCallSid"
+      gsi_name  = ""
+      gsi_hash  = ""
       gsi_range = ""
     }
     call_log = {
-      hash_key  = "callSid"
+      hash_key  = "contactId"
       range_key = ""
       ttl       = false
       gsi_name  = ""
@@ -135,28 +135,6 @@ resource "aws_dynamodb_table" "this" {
 
   tags = merge(var.tags, {
     Name = "${local.prefix}-${replace(each.key, "_", "-")}"
-  })
-}
-
-resource "aws_sqs_queue" "call_events_dlq" {
-  name                    = "${local.prefix}-call-events-dlq"
-  sqs_managed_sse_enabled = true
-
-  tags = merge(var.tags, {
-    Name = "${local.prefix}-call-events-dlq"
-  })
-}
-
-resource "aws_sqs_queue" "call_events" {
-  name                    = "${local.prefix}-call-events"
-  sqs_managed_sse_enabled = true
-  redrive_policy = jsonencode({
-    deadLetterTargetArn = aws_sqs_queue.call_events_dlq.arn
-    maxReceiveCount     = 3
-  })
-
-  tags = merge(var.tags, {
-    Name = "${local.prefix}-call-events"
   })
 }
 

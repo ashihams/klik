@@ -1,0 +1,287 @@
+{
+  "Version": "2019-10-30",
+  "StartAction": "8b2e3c30-0000-4000-8000-000000000001",
+  "Metadata": {
+    "EntryPointPosition": {
+      "x": 40,
+      "y": 40
+    },
+    "ActionMetadata": {
+      "8b2e3c30-0000-4000-8000-000000000001": {
+        "Position": {
+          "x": 240,
+          "y": 40
+        }
+      },
+      "8b2e3c30-0000-4000-8000-000000000002": {
+        "Position": {
+          "x": 480,
+          "y": 40
+        }
+      },
+      "8b2e3c30-0000-4000-8000-000000000003": {
+        "Position": {
+          "x": 720,
+          "y": 40
+        }
+      },
+      "8b2e3c30-0000-4000-8000-000000000004": {
+        "Position": {
+          "x": 960,
+          "y": 40
+        }
+      },
+      "8b2e3c30-0000-4000-8000-000000000005": {
+        "Position": {
+          "x": 1200,
+          "y": 40
+        }
+      },
+      "8b2e3c30-0000-4000-8000-000000000006": {
+        "Position": {
+          "x": 1440,
+          "y": 40
+        }
+      },
+      "8b2e3c30-0000-4000-8000-000000000007": {
+        "Position": {
+          "x": 240,
+          "y": 240
+        }
+      },
+      "8b2e3c30-0000-4000-8000-000000000008": {
+        "Position": {
+          "x": 480,
+          "y": 240
+        }
+      },
+      "8b2e3c30-0000-4000-8000-000000000009": {
+        "Position": {
+          "x": 720,
+          "y": 240
+        }
+      }
+    }
+  },
+  "Actions": [
+    {
+      "Identifier": "8b2e3c30-0000-4000-8000-000000000001",
+      "Type": "UpdateContactData",
+      "Parameters": {
+        "LanguageCode": "${language_code}",
+        "TargetContact": "Current"
+      },
+      "Transitions": {
+        "NextAction": "8b2e3c30-0000-4000-8000-000000000002",
+        "Errors": [
+          {
+            "NextAction": "8b2e3c30-0000-4000-8000-000000000002",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "8b2e3c30-0000-4000-8000-000000000002",
+      "Type": "UpdateContactTextToSpeechVoice",
+      "Parameters": {
+        "TextToSpeechVoice": "${voice_id}",
+        "TextToSpeechEngine": "${voice_engine}"
+      },
+      "Transitions": {
+        "NextAction": "8b2e3c30-0000-4000-8000-000000000003",
+        "Errors": [
+          {
+            "NextAction": "8b2e3c30-0000-4000-8000-000000000003",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "8b2e3c30-0000-4000-8000-000000000003",
+      "Type": "Loop",
+      "Parameters": {
+        "LoopCount": "3"
+      },
+      "Transitions": {
+        "NextAction": "8b2e3c30-0000-4000-8000-000000000007",
+        "Conditions": [
+          {
+            "NextAction": "8b2e3c30-0000-4000-8000-000000000004",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "ContinueLooping"
+              ]
+            }
+          },
+          {
+            "NextAction": "8b2e3c30-0000-4000-8000-000000000007",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "DoneLooping"
+              ]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "8b2e3c30-0000-4000-8000-000000000007",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "8b2e3c30-0000-4000-8000-000000000004",
+      "Type": "GetParticipantInput",
+      "Parameters": {
+        "Text": "$.Attributes.prompt",
+        "StoreInput": "False",
+        "InputTimeLimitSeconds": "8"
+      },
+      "Transitions": {
+        "NextAction": "8b2e3c30-0000-4000-8000-000000000003",
+        "Conditions": [
+          {
+            "NextAction": "8b2e3c30-0000-4000-8000-000000000005",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "1"
+              ]
+            }
+          },
+          {
+            "NextAction": "8b2e3c30-0000-4000-8000-000000000006",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "2"
+              ]
+            }
+          },
+          {
+            "NextAction": "8b2e3c30-0000-4000-8000-000000000003",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "9"
+              ]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "8b2e3c30-0000-4000-8000-000000000003",
+            "ErrorType": "InputTimeLimitExceeded"
+          },
+          {
+            "NextAction": "8b2e3c30-0000-4000-8000-000000000003",
+            "ErrorType": "NoMatchingCondition"
+          },
+          {
+            "NextAction": "8b2e3c30-0000-4000-8000-000000000007",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "8b2e3c30-0000-4000-8000-000000000005",
+      "Type": "InvokeLambdaFunction",
+      "Parameters": {
+        "LambdaFunctionARN": "${reminder_result_arn}",
+        "InvocationTimeLimitSeconds": "8",
+        "InvocationType": "SYNCHRONOUS",
+        "ResponseValidation": {
+          "ResponseType": "STRING_MAP"
+        },
+        "LambdaInvocationAttributes": {
+          "digit": "1"
+        }
+      },
+      "Transitions": {
+        "NextAction": "8b2e3c30-0000-4000-8000-000000000008",
+        "Errors": [
+          {
+            "NextAction": "8b2e3c30-0000-4000-8000-000000000009",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "8b2e3c30-0000-4000-8000-000000000006",
+      "Type": "InvokeLambdaFunction",
+      "Parameters": {
+        "LambdaFunctionARN": "${reminder_result_arn}",
+        "InvocationTimeLimitSeconds": "8",
+        "InvocationType": "SYNCHRONOUS",
+        "ResponseValidation": {
+          "ResponseType": "STRING_MAP"
+        },
+        "LambdaInvocationAttributes": {
+          "digit": "2"
+        }
+      },
+      "Transitions": {
+        "NextAction": "8b2e3c30-0000-4000-8000-000000000008",
+        "Errors": [
+          {
+            "NextAction": "8b2e3c30-0000-4000-8000-000000000009",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "8b2e3c30-0000-4000-8000-000000000007",
+      "Type": "InvokeLambdaFunction",
+      "Parameters": {
+        "LambdaFunctionARN": "${reminder_result_arn}",
+        "InvocationTimeLimitSeconds": "8",
+        "InvocationType": "SYNCHRONOUS",
+        "ResponseValidation": {
+          "ResponseType": "STRING_MAP"
+        },
+        "LambdaInvocationAttributes": {
+          "digit": "none"
+        }
+      },
+      "Transitions": {
+        "NextAction": "8b2e3c30-0000-4000-8000-000000000009",
+        "Errors": [
+          {
+            "NextAction": "8b2e3c30-0000-4000-8000-000000000009",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "8b2e3c30-0000-4000-8000-000000000008",
+      "Type": "MessageParticipant",
+      "Parameters": {
+        "Text": "$.External.say"
+      },
+      "Transitions": {
+        "NextAction": "8b2e3c30-0000-4000-8000-000000000009",
+        "Errors": [
+          {
+            "NextAction": "8b2e3c30-0000-4000-8000-000000000009",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "8b2e3c30-0000-4000-8000-000000000009",
+      "Type": "DisconnectParticipant",
+      "Parameters": {},
+      "Transitions": {}
+    }
+  ]
+}

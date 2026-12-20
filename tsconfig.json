@@ -4,9 +4,6 @@
     { "path": "packages/shared" },
     { "path": "packages/maps" },
     { "path": "packages/agent" },
-    { "path": "services/voice-server" },
-    { "path": "services/api" },
-    { "path": "services/reminder-worker" },
     { "path": "services/connect-lambdas" }
   ]
 }

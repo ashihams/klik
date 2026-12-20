@@ -1,68 +1,65 @@
 # IAM roles
 
-Every role below is created by Terraform. App code does not create roles.
+Every role below is created by Terraform in `infra/environments/connect` (names start with `klikn-connect-`). App code does not create roles. Every Lambda role also has `logs:CreateLogStream` and `logs:PutLogEvents` on its own log group.
 
-## Voice execution role (`klikn-demo-voice-execution`)
+## agent-turn and vendor-events (`klikn-connect-agent-turn`, `klikn-connect-vendor-events`)
 
-Assumed by `ecs-tasks.amazonaws.com`.
+Assumed by `lambda.amazonaws.com`. Same policy, because both build the turn engine.
 
-- `ecr:GetAuthorizationToken` on `*`
-- `ecr:BatchCheckLayerAvailability`, `ecr:GetDownloadUrlForLayer`, `ecr:BatchGetImage` on the voice repository
-- `logs:CreateLogStream`, `logs:PutLogEvents` on `/klikn/demo/voice`
+- `dynamodb:GetItem`, `dynamodb:UpdateItem` on users (profile, PIN lockout, daily counters)
+- `dynamodb:Query`, `dynamodb:GetItem` on contacts
+- `dynamodb:Query`, `dynamodb:GetItem`, `dynamodb:PutItem` on reminders
+- `dynamodb:GetItem`, `dynamodb:PutItem` on nav_sessions, call_sessions and vendor_checks
+- `bedrock:InvokeModel` on the `agent_model_id` foundation model (and its inference profile, if one is used)
+- `geo-places:SearchText`, `geo-places:GetPlace`, `geo-places:Geocode` and `geo-routes:CalculateRoutes`, `geo-routes:CalculateRouteMatrix` on the default providers
+- `connect:StartOutboundVoiceContact`, `connect:StopContact`, `connect:DescribeContact` on the Connect instance and its contacts
+- `states:StartExecution` on the call-cap state machine
+- `scheduler:CreateSchedule`, `scheduler:DeleteSchedule` on schedules in the reminders group
+- `iam:PassRole` on the reminder scheduler role
+- `ssm:GetParameter` on `/klikn/connect/kill_switch`
 
-## Voice task role (`klikn-demo-voice-task`)
+Lex invokes agent-turn through a resource policy scoped to the bot's aliases. Connect invokes vendor-events through a resource policy scoped to the instance.
 
-Assumed by `ecs-tasks.amazonaws.com`.
+## profile-lookup (`klikn-connect-profile-lookup`)
 
-- Attached managed policy `klikn-demo-read-klikn-parameters`: `ssm:GetParameter`, `ssm:GetParameters`, `ssm:GetParametersByPath` on `parameter/klikn/*`
-- `kms:Decrypt` on the AWS managed SSM key
-- `bedrock:InvokeModel`, `bedrock:InvokeModelWithBidirectionalStream` on the configured Nova 2 Sonic model
-- `geo-places:SearchText`, `geo-places:GetPlace`, `geo-places:Geocode` on the default geo-places provider
-- `geo-routes:CalculateRoutes`, `geo-routes:CalculateRouteMatrix` on the default geo-routes provider
-- `dynamodb:GetItem`, `dynamodb:UpdateItem` on the users table
-- `dynamodb:GetItem`, `dynamodb:PutItem`, `dynamodb:UpdateItem`, `dynamodb:Query` on vendor_checks and its `vendorCallSid` index
-- `sqs:ReceiveMessage`, `sqs:DeleteMessage`, `sqs:GetQueueAttributes` on the call-events queue
-- `dynamodb:GetItem`, `dynamodb:Query` on contacts
-- `dynamodb:GetItem`, `dynamodb:PutItem`, `dynamodb:UpdateItem`, `dynamodb:Query`, `dynamodb:DeleteItem` on reminders, the reminders `status-fireAtUtc` index, and call_sessions
-- `scheduler:CreateSchedule`, `scheduler:DeleteSchedule`, `scheduler:GetSchedule` on the `klikn-reminders` group
-- `iam:PassRole` on the reminder scheduler role, only when passed to `scheduler.amazonaws.com`
-- `states:SendTaskSuccess`, `states:SendTaskFailure` on the reminder state machine
-- `dynamodb:GetItem`, `dynamodb:PutItem`, `dynamodb:UpdateItem`, `dynamodb:DeleteItem` on nav_sessions
-- `cloudwatch:PutMetricData` on `*`
+- `dynamodb:GetItem` on users, `dynamodb:Query` on contacts
 
-## API Lambda role (`klikn-demo-twilio-lambda`)
+## reminder-result (`klikn-connect-reminder-result`)
 
-Assumed by `lambda.amazonaws.com`. Shared by the voice and status Lambdas.
+- `dynamodb:GetItem`, `dynamodb:PutItem` on reminders
+- `scheduler:CreateSchedule` on schedules in the reminders group (snooze), `iam:PassRole` on the scheduler role
+- `states:SendTaskSuccess` on the reminder state machine
 
-- `logs:CreateLogGroup`, `logs:CreateLogStream`, `logs:PutLogEvents` on `/aws/lambda/klikn-demo-*`
-- `ssm:GetParameter` on `/klikn/twilio/auth_token`
-- `kms:Decrypt` on the AWS managed SSM key
-- `sqs:SendMessage` on the call-events queue
-- `dynamodb:GetItem` on call_sessions and reminders
-- `states:SendTaskSuccess`, `states:SendTaskFailure` on the reminder state machine
+## Reminder worker (`klikn-connect-reminder-worker`)
 
-## Reminder worker role (`klikn-demo-reminder-worker`)
-
-Assumed by `lambda.amazonaws.com`.
-
-- `logs:CreateLogGroup`, `logs:CreateLogStream`, `logs:PutLogEvents` on the worker log group
-- `dynamodb:GetItem`, `dynamodb:PutItem`, `dynamodb:UpdateItem`, `dynamodb:Query` on reminders, the reminders status index, and call_sessions
-- `ssm:GetParameter` on `/klikn/twilio/auth_token` and `/klikn/twilio/account_sid`
-- `kms:Decrypt` on the AWS managed SSM key
+- `dynamodb:GetItem`, `dynamodb:PutItem` on reminders
 - `states:StartExecution` on the reminder state machine
+- `connect:StartOutboundVoiceContact` on the Connect instance
 
-## Reminder scheduler role (`klikn-demo-reminder-scheduler`)
+## Reminder scheduler role (`klikn-connect-reminder-scheduler`)
 
-Assumed by `scheduler.amazonaws.com`.
+Assumed by `scheduler.amazonaws.com` (same account only).
 
 - `lambda:InvokeFunction` on the reminder worker
 
-## Reminder Step Functions role (`klikn-demo-reminder-sfn`)
+## Reminder state machine role (`klikn-connect-reminder-sfn`)
 
 Assumed by `states.amazonaws.com`.
 
 - `lambda:InvokeFunction` on the reminder worker
 
-## Budget, SNS, and dashboard
+## Call-cap state machine role (`klikn-connect-call-cap`)
 
-The monthly budget notifies `budget_alert_email` directly. Stage 10 alarms publish to the observability SNS topic, which emails the same address. CloudWatch dashboards and alarms do not use an extra application role.
+Assumed by `states.amazonaws.com`.
+
+- `connect:StopContact` on the Connect instance and its contacts
+
+## Lex role (`klikn-connect-lex`)
+
+Assumed by `lexv2.amazonaws.com` (same account only).
+
+- `polly:SynthesizeSpeech`
+
+## Budget and alarms
+
+The monthly budget emails `alert_email` directly. Lambda error alarms and the reminder state machine failure alarm publish to SNS topic `klikn-connect-alarms`, which emails the same address. No application role is involved.

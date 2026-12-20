@@ -5,15 +5,6 @@ import { describe, expect, it } from "vitest";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 
-const secretPaths = [
-  "/klikn/twilio/account_sid",
-  "/klikn/twilio/auth_token",
-  "/klikn/google/client_id",
-  "/klikn/google/client_secret",
-  "/klikn/oauth/state_hmac",
-  "/klikn/maps/google_key",
-];
-
 describe("stage 1 capacity", () => {
   it("provisions every table and GSI at 5 read and 5 write", () => {
     const capacity = JSON.parse(
@@ -27,7 +18,6 @@ describe("stage 1 capacity", () => {
       "call_sessions",
       "nav_sessions",
       "vendor_checks",
-      "vendor_checks_gsi",
       "call_log",
     ];
     expect(Object.keys(capacity).sort()).toEqual([...names].sort());
@@ -37,13 +27,12 @@ describe("stage 1 capacity", () => {
   });
 });
 
-describe("stage 1 secrets", () => {
-  it("uses the same SecureString names in Terraform and set-secrets.sh", () => {
-    const terraform = readFileSync(join(root, "infra/modules/parameters/main.tf"), "utf8");
-    const script = readFileSync(join(root, "scripts/set-secrets.sh"), "utf8");
-    for (const path of secretPaths) {
-      expect(terraform).toContain(path);
-      expect(script).toContain(path);
-    }
+describe("stage 1 parameters", () => {
+  it("keeps the Connect stack free of secrets and shares the kill switch name with its script", () => {
+    const terraform = readFileSync(join(root, "infra/environments/connect/parameters.tf"), "utf8");
+    const script = readFileSync(join(root, "scripts/kill-switch.sh"), "utf8");
+    expect(terraform).not.toContain("SecureString");
+    expect(terraform).toContain("kill_switch");
+    expect(script).toContain("/klikn/connect/kill_switch");
   });
 });

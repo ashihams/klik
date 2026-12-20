@@ -83,11 +83,11 @@ export class ReminderManager {
     return reminder;
   }
 
-  async markCalling(phone: string, reminderId: string, callSid: string): Promise<ReminderRecord> {
+  async markCalling(phone: string, reminderId: string, contactId: string): Promise<ReminderRecord> {
     const reminder = await this.require(phone, reminderId);
     reminder.status = transitionReminder(reminder.status, "call");
     reminder.attempts += 1;
-    reminder.callSid = callSid;
+    reminder.contactId = contactId;
     await this.options.store.put(reminder);
     return reminder;
   }

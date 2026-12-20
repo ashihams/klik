@@ -43,31 +43,48 @@ variable "time_zone" {
 }
 
 variable "lambda_function_arns" {
-  description = "Lambda functions the contact flows may invoke."
+  description = "Lambda functions the contact flows invoke, by name: profile-lookup, vendor-events, reminder-result."
   type        = map(string)
+
+  validation {
+    condition     = alltrue([for name in ["profile-lookup", "vendor-events", "reminder-result"] : contains(keys(var.lambda_function_arns), name)])
+    error_message = "lambda_function_arns must include profile-lookup, vendor-events and reminder-result."
+  }
 }
 
-variable "profile_lookup_lambda_arn" {
-  description = "ARN of the profile-lookup Lambda invoked by the inbound flow."
-  type        = string
+variable "transfer_ring_seconds" {
+  description = "How long a transfer rings the contact, emergency contact or shop before it counts as failed."
+  type        = number
+  default     = 25
+}
+
+variable "input_start_timeout_ms" {
+  description = "How long Lex waits for the caller to start speaking or press a key."
+  type        = number
+  default     = 8000
 }
 
 variable "lex_locales" {
-  description = "Lex locale id to the Polly voice used for the bot's spoken replies."
+  description = "Lex locale id to the bot's Polly voice. On a Connect call the flow's voice (flow_voice_id) speaks the replies; this one is used by the Lex console test window."
   type = map(object({
     voice_id = string
     engine   = string
   }))
   default = {
-    hi_IN = { voice_id = "Kiara", engine = "generative" }
-    en_IN = { voice_id = "Kiara", engine = "generative" }
+    hi_IN = { voice_id = "Kiara", engine = "neural" }
+    en_IN = { voice_id = "Kiara", engine = "neural" }
+  }
+
+  validation {
+    condition     = alltrue([for locale in values(var.lex_locales) : contains(["standard", "neural"], locale.engine)])
+    error_message = "Lex bot voice engine must be standard or neural (the AWS::Lex::Bot schema has no generative engine)."
   }
 }
 
 variable "nlu_confidence_threshold" {
-  description = "Lex NLU intent confidence threshold."
+  description = "Lex NLU intent confidence threshold. Low, because Converse is the only intent and the code hook decides."
   type        = number
-  default     = 0.4
+  default     = 0.01
 }
 
 variable "flow_language_code" {
@@ -77,7 +94,7 @@ variable "flow_language_code" {
 }
 
 variable "flow_voice_id" {
-  description = "Polly voice set by the inbound flow. The agentic voice Katie is selected in the console."
+  description = "Polly voice set by the contact flows (feminine, speaks Hindi)."
   type        = string
   default     = "Kiara"
 }
@@ -88,10 +105,9 @@ variable "flow_voice_engine" {
   default     = "Generative"
 }
 
-variable "lex_bot_alias_id" {
-  description = "Lex alias id printed by scripts/connect/release-bot.sh. Empty skips the flow and number association."
+variable "code_hook_lambda_arn" {
+  description = "ARN of the agent-turn Lambda, set as the Lex alias code hook for every locale."
   type        = string
-  default     = ""
 }
 
 variable "log_retention_days" {

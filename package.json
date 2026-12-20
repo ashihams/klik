@@ -9,13 +9,15 @@
   },
   "workspaces": [
     "packages/*",
-    "services/*"
+    "services/*",
+    "apps/*"
   ],
   "scripts": {
     "build": "tsc -b",
     "test": "vitest run",
     "lint": "eslint . && prettier --check .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "dashboard": "npm run dev -w @klikn/dashboard"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
