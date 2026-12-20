@@ -7,7 +7,7 @@ import {
 } from "../src/audio.js";
 import { transition } from "../src/fsm.js";
 import { turnLatencyEmf } from "../src/metrics.js";
-import { buildSystemPrompt, goodbyeCue, greetingCue } from "../src/prompts.js";
+import { buildSystemPrompt, goodbyeCue, greetingCue, navStepCue } from "../src/prompts.js";
 import { promptStartEvent } from "../src/sonic-events.js";
 import { runTool } from "../src/tools.js";
 
@@ -19,6 +19,16 @@ describe("stage 3 agent", () => {
     expect(prompt).toContain("9");
     expect(greetingCue("hi")).toContain("नमस्ते");
     expect(goodbyeCue("hi")).toContain("कॉल बंद");
+  });
+
+  it("tells the model to say maps text in Hindi instead of translating it first", () => {
+    const prompt = buildSystemPrompt("hi");
+    expect(prompt).toContain("Say them to the caller in Hindi");
+    expect(prompt).toContain("Keep the proper names");
+    expect(buildSystemPrompt("en")).not.toContain("Say them to the caller in Hindi");
+    const cue = navStepCue("Turn left onto Calgiri Road 200 m");
+    expect(cue).toContain("in Hindi");
+    expect(cue).toContain("Turn left onto Calgiri Road 200 m");
   });
 
   it("uses an explicit FSM table", () => {

@@ -111,8 +111,6 @@ class FakeMaps implements MapsProvider {
 function runtime(): MapsRuntime {
   return {
     provider: new FakeMaps(),
-    translate: { toHindi: async (text: string) => text } as MapsRuntime["translate"],
-    language: "en",
     bias: {},
   };
 }
@@ -148,7 +146,6 @@ describe("stage 8 navigation", () => {
     const nav = new NavManager({
       store: new MemoryNavStore(),
       maps: runtime(),
-      language: "en",
     });
     const dest = (await runTool("set_destination", { text: "clinic" }, { nav, phone })) as {
       pendingAction: { type: string; candidateId: string };
@@ -189,7 +186,6 @@ describe("stage 8 navigation", () => {
     const nav = new NavManager({
       store: new MemoryNavStore(),
       maps: runtime(),
-      language: "en",
     });
     await nav.setDestination(phone, "clinic");
     await nav.confirmDestination(phone, "clinic");

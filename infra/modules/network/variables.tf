@@ -17,7 +17,13 @@ variable "tags" {
 }
 
 variable "vpc_cidr" {
-  description = "CIDR for the public-only VPC."
+  description = "CIDR for the VPC."
   type        = string
   default     = "10.0.0.0/16"
+}
+
+variable "enable_nat_gateway" {
+  description = "Create two private subnets and one NAT gateway for the voice task. Billed per hour while it exists."
+  type        = bool
+  default     = false
 }

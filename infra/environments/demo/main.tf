@@ -1,8 +1,9 @@
 module "network" {
   source = "../../modules/network"
 
-  project = var.project
-  env     = var.env
+  project            = var.project
+  env                = var.env
+  enable_nat_gateway = var.enable_nat_gateway
 }
 
 module "data" {
@@ -100,6 +101,8 @@ module "voice" {
   route53_zone_id            = var.route53_zone_id
   vpc_id                     = module.network.vpc_id
   public_subnet_ids          = module.network.public_subnet_ids
+  task_subnet_ids            = var.enable_nat_gateway ? module.network.private_subnet_ids : module.network.public_subnet_ids
+  assign_public_ip           = !var.enable_nat_gateway
   alb_security_group_id      = module.network.alb_security_group_id
   task_security_group_id     = module.network.task_security_group_id
   app_region                 = var.app_region

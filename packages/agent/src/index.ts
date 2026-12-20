@@ -23,7 +23,7 @@ export { activeCallsEmf, reminderOutcomeEmf, turnLatencyEmf, vendorOutcomeEmf } 
 export { MemoryRateLimiter, calendarDate, limitError } from "./rate-limit.js";
 export type { RateKind, RateLimiter } from "./rate-limit.js";
 export { isPinLocked, PIN_LOCKOUT_FAILURES } from "./pin-lock.js";
-export { buildSystemPrompt, continueCue, goodbyeCue, greetingCue } from "./prompts.js";
+export { buildSystemPrompt, continueCue, goodbyeCue, greetingCue, navStepCue } from "./prompts.js";
 export { SonicSession } from "./sonic-session.js";
 export { TOOLS, runTool } from "./tools.js";
 export { VendorCheckManager } from "./vendor-check.js";
@@ -70,3 +70,5 @@ export type { NavCandidate, NavSession, NavStore, NavStep } from "./nav-types.js
 export type { NavState } from "./nav-fsm.js";
 export { buildDemoSeed } from "./seed-demo.js";
 export type { DemoSeed, DemoSeedInput } from "./seed-demo.js";
+export { buildDemoReadyReport, DEMO_CHECKLIST, seedEnvReady } from "./demo-ready.js";
+export type { DemoReadyInput, DemoReadyReport } from "./demo-ready.js";

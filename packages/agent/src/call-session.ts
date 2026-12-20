@@ -10,7 +10,7 @@ import { pinMatches } from "./pin.js";
 import { PIN_LOCKOUT_FAILURES } from "./pin-lock.js";
 import type { NavManager } from "./nav-manager.js";
 import type { ReminderManager } from "./reminder-manager.js";
-import { buildSystemPrompt, continueCue, goodbyeCue, greetingCue } from "./prompts.js";
+import { buildSystemPrompt, continueCue, goodbyeCue, greetingCue, navStepCue } from "./prompts.js";
 import { SonicSession } from "./sonic-session.js";
 import { vendorSummaryText } from "./summary.js";
 import { runTool, type ToolRuntime } from "./tools.js";
@@ -366,7 +366,7 @@ export class CallSession {
       );
       this.state = "NAVIGATING";
       const spoken = this.options.nav.currentSpoken(session);
-      if (spoken) await this.speak(spoken);
+      if (spoken) await this.speakStep(spoken);
       return;
     }
 
@@ -438,6 +438,17 @@ export class CallSession {
   private async speak(text: string): Promise<void> {
     this.lastAssistantText = text;
     await this.sonic?.sendText("ASSISTANT", text);
+  }
+
+  // Route steps arrive in English from the maps provider. For Hindi calls the
+  // model is asked to say the step in Hindi instead of reading the text as is.
+  private async speakStep(step: string): Promise<void> {
+    if (this.options.language !== "hi") {
+      await this.speak(step);
+      return;
+    }
+    this.lastAssistantText = step;
+    await this.sonic?.sendText("USER", navStepCue(step));
   }
 
   private startHold(): void {
@@ -641,7 +652,8 @@ export class CallSession {
         typeof result === "object" && result !== null && "step" in result
           ? (result as { step?: string }).step
           : undefined;
-      if (step) await this.speak(step);
+      // In Hindi the model already reads the step from the tool result, in Hindi.
+      if (step && this.options.language !== "hi") await this.speak(step);
     }
     if (name === "nearest_facility" && ok) {
       const facilities =

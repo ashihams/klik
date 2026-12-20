@@ -29,7 +29,8 @@ resource "terraform_data" "image" {
   triggers_replace = [var.image_tag, aws_ecr_repository.voice.repository_url]
 
   provisioner "local-exec" {
-    command = "sh \"${abspath("${path.root}/../../..")}/scripts/push-image.sh\" ${aws_ecr_repository.voice.repository_url} ${var.image_tag} ${var.app_region}"
+    working_dir = abspath("${path.root}/../../..")
+    command     = "sh scripts/push-image.sh ${aws_ecr_repository.voice.repository_url} ${var.image_tag} ${var.app_region}"
   }
 }
 
@@ -160,11 +161,6 @@ data "aws_iam_policy_document" "task_maps" {
     resources = [
       "arn:${data.aws_partition.current.partition}:geo-routes:${var.app_region}::provider/default",
     ]
-  }
-
-  statement {
-    actions   = ["translate:TranslateText"]
-    resources = ["*"]
   }
 
   statement {
@@ -449,9 +445,9 @@ resource "aws_ecs_service" "voice" {
   health_check_grace_period_seconds = 60
 
   network_configuration {
-    subnets          = var.public_subnet_ids
+    subnets          = var.task_subnet_ids
     security_groups  = [var.task_security_group_id]
-    assign_public_ip = true
+    assign_public_ip = var.assign_public_ip
   }
 
   dynamic "load_balancer" {

@@ -3,11 +3,7 @@ import type { MapsRuntime } from "@klikn/maps";
 import { runTool } from "../src/tools.js";
 
 const runtime: MapsRuntime = {
-  language: "en",
   bias: { city: "Demo City", area: "Demo Area" },
-  translate: {
-    toHindi: async (text: string) => text,
-  } as MapsRuntime["translate"],
   provider: {
     searchPlaces: async () => [
       {
@@ -67,6 +63,14 @@ describe("stage 4 tools", () => {
     expect(result.ok).toBe(true);
     expect(result.places).toHaveLength(3);
     expect(result.places.map((place) => place.placeId)).toEqual(["p2", "p1", "p3"]);
+  });
+
+  it("passes provider place names through unchanged", async () => {
+    const result = (await runTool("find_places", { query: "plumber" }, { maps: runtime })) as {
+      places: Array<{ name: string; address: string }>;
+    };
+    expect(result.places.map((place) => place.name)).toEqual(["Two", "One", "Three"]);
+    expect(result.places[0]?.address).toBe("B");
   });
 
   it("returns place details from get_place", async () => {

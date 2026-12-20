@@ -8,6 +8,16 @@ output "public_subnet_ids" {
   value       = module.network.public_subnet_ids
 }
 
+output "private_subnet_ids" {
+  description = "Private subnet ids behind the NAT gateway. Empty when the NAT gateway is off."
+  value       = module.network.private_subnet_ids
+}
+
+output "nat_public_ip" {
+  description = "Fixed outbound IP of the voice task when the NAT gateway is on."
+  value       = module.network.nat_public_ip
+}
+
 output "alb_security_group_id" {
   description = "ALB security group id."
   value       = module.network.alb_security_group_id
@@ -63,6 +73,11 @@ output "voice_webhook_url" {
   value       = module.api.voice_webhook_url
 }
 
+output "status_webhook_url" {
+  description = "Twilio status callback webhook."
+  value       = "${module.api.api_url}/twilio/status"
+}
+
 output "voice_wss_url" {
   description = "Public media stream URL when the ALB and domain are enabled."
   value       = module.voice.voice_wss_url
@@ -81,6 +96,16 @@ output "reminder_state_machine_arn" {
 output "reminder_schedule_group" {
   description = "EventBridge Scheduler group for reminders."
   value       = module.scheduler.schedule_group_name
+}
+
+output "reminder_worker_arn" {
+  description = "Reminder worker Lambda ARN."
+  value       = module.scheduler.worker_arn
+}
+
+output "reminder_scheduler_role_arn" {
+  description = "Role EventBridge Scheduler assumes to invoke the reminder worker."
+  value       = module.scheduler.scheduler_role_arn
 }
 
 output "ops_dashboard_name" {

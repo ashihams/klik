@@ -37,7 +37,7 @@ The product one-pager (`klik spec.pdf`, spec v1) describes the same four capabil
 | Realtime server | ECS Fargate + ALB (WSS) + ACM                                                        | Lambda cannot hold the stream. Local dev: ngrok                                                             |
 | Voice AI        | Amazon Nova 2 Sonic (`amazon.nova-2-sonic-v1:0`) via Bedrock bidirectional streaming | Replaces Transcribe + LLM loop + Polly. Hindi supported. Regions: us-east-1, us-west-2, ap-northeast-1 only |
 | Fallback voice  | Transcribe Streaming + Bedrock Converse + Polly (hi-IN)                              | Only built if Stage 3 gate fails. `VOICE_ENGINE=sonic\|pipeline`                                            |
-| Translation     | Amazon Translate                                                                     | Place and route text into Hindi                                                                             |
+| Translation     | None. Sonic says English place and route text in Hindi (system prompt)               | Amazon Translate was dropped: the org SCP denies it and Sonic handles Hindi natively                        |
 | Maps            | Amazon Location (geo-places, geo-routes) behind `MapsProvider`; Google swappable     | Decide after the Stage 4 comparison                                                                         |
 | State           | DynamoDB (provisioned 5/5, TTL)                                                      | Source of truth                                                                                             |
 | Scheduling      | EventBridge Scheduler one-time schedules                                             | Group, role and permissions in Terraform; schedules created at runtime                                      |
@@ -90,7 +90,6 @@ flowchart LR
   VS <--> Sonic[Bedrock: Nova 2 Sonic]
   VS --> Tools[Tool registry]
   Tools --> Maps[MapsProvider: Amazon Location]
-  Tools --> Translate[Amazon Translate]
   Tools --> DDB[(DynamoDB)]
   VS -->|REST calls.create/update| Twilio
   Twilio -->|status callback| APIGW
@@ -122,13 +121,13 @@ The rules file is `.cursor/rules/klikn.mdc`. Do not duplicate edits there withou
 
 ### 6.2 Modules
 
-**network:** VPC, 2 public subnets (2 AZ), IGW, route table. No NAT, no private subnets. SGs: ALB (443 from anywhere), task (8080 from ALB SG only), egress all.
+**network:** VPC, 2 public subnets (2 AZ), IGW, route table. No NAT and no private subnets by default. `enable_nat_gateway = true` (a user-approved exception to the no-NAT cost rule) adds 2 private subnets, one Elastic IP and one NAT gateway, and moves the voice task into the private subnets with no public IP. SGs: ALB (443 from anywhere), task (8080 from ALB SG only), egress all.
 
 **data:** 7 DynamoDB tables from section 7 via `for_each`, PROVISIONED 5/5 (GSIs included, total under 25 RCU/WCU), TTL where listed, AWS-owned encryption, PITR off. SQS call-events + DLQ (`maxReceiveCount` 3). S3 logs bucket (`force_destroy`, block public access, 7-day lifecycle).
 
 **parameters:** SSM SecureString placeholders: `/klikn/twilio/account_sid`, `/klikn/twilio/auth_token`, `/klikn/google/client_id`, `/klikn/google/client_secret`, `/klikn/oauth/state_hmac`, `/klikn/maps/google_key`. SSM String parameters for non-secret config: table names, queue URL, public URLs, model id, voice id, regions. Exports an IAM policy document granting `ssm:GetParameter` on `/klikn/*`.
 
-**voice:** ECR (`force_delete`, scan on push). ECS cluster, task definition (Fargate, 512 CPU / 1024 MB, awsvpc), service (`desired count = var.voice_desired_count`, public IP, health grace 60 s). ALB (HTTP 8080 target group, health `/healthz`, deregistration delay 30 s, no stickiness, idle timeout 3600), HTTPS listener with ACM cert (DNS validation if `route53_zone_id` given). Variables: `domain_name?`, `route53_zone_id?`, `voice_desired_count` (default 0), `image_tag`, `enable_alb` (false when using ngrok). Log group retention 3 days. Task role (least privilege): `bedrock:InvokeModelWithBidirectionalStream` scoped to the Nova 2 Sonic model ARN in `bedrock_region` (confirm the exact action name in the IAM docs), `translate:TranslateText`, DynamoDB tables, SQS send, SSM read `/klikn/*`, `cloudwatch:PutMetricData`, Amazon Location actions actually used (verify prefixes in docs). Add `bedrock:Converse*`, `transcribe:StartStreamTranscription`, `polly:SynthesizeSpeech` only via a dynamic block when `voice_engine = "pipeline"` or the vendor text agent needs them. Execution role: ECR pull, logs, SSM injection.
+**voice:** ECR (`force_delete`, scan on push). ECS cluster, task definition (Fargate, 512 CPU / 1024 MB, awsvpc), service (`desired count = var.voice_desired_count`, public IP, health grace 60 s). ALB (HTTP 8080 target group, health `/healthz`, deregistration delay 30 s, no stickiness, idle timeout 3600), HTTPS listener with ACM cert (DNS validation if `route53_zone_id` given). Variables: `domain_name?`, `route53_zone_id?`, `voice_desired_count` (default 0), `image_tag`, `enable_alb` (false when using ngrok). Log group retention 3 days. Task role (least privilege): `bedrock:InvokeModelWithBidirectionalStream` scoped to the Nova 2 Sonic model ARN in `bedrock_region` (confirm the exact action name in the IAM docs), DynamoDB tables, SQS send, SSM read `/klikn/*`, `cloudwatch:PutMetricData`, Amazon Location actions actually used (verify prefixes in docs). Add `bedrock:Converse*`, `transcribe:StartStreamTranscription`, `polly:SynthesizeSpeech` only via a dynamic block when `voice_engine = "pipeline"` or the vendor text agent needs them. Execution role: ECR pull, logs, SSM injection.
 
 **api:** HTTP API, `$default` stage (throttle 20 rps, burst 40). Routes: `POST /twilio/voice`, `POST /twilio/status`, authenticated dashboard routes (JWT authorizer from auth), `GET /google/callback`. Lambdas (nodejs20.x, 256 MB, 10 s, zip from `build-lambdas.sh` + `source_code_hash`), env holds SSM parameter names not values. Log groups 3 days.
 
@@ -154,13 +153,13 @@ The rules file is `.cursor/rules/klikn.mdc`. Do not duplicate edits there withou
 
 ### 6.4 Scripts
 
-`build-lambdas.sh`, `push-image.sh`, `set-secrets.sh`, `voice-up.sh`, `voice-down.sh` (set `voice_desired_count` via `terraform apply -var`), `kill-switch.sh`, `seed.ts`, `place-call.ts`, `text-chat.ts`, `maps-compare.ts`, `sonic-probe.ts`, `fire-reminder.ts`, `nav-sim.ts`, `rate-limit-check.ts`. Stage 9 `seed.ts` also writes a reminder.
+`build-lambdas.sh`, `push-image.sh`, `set-secrets.sh`, `voice-up.sh`, `voice-down.sh` (set `voice_desired_count` via `terraform apply -var`), `kill-switch.sh`, `seed.ts`, `place-call.ts`, `text-chat.ts`, `maps-compare.ts`, `sonic-probe.ts`, `fire-reminder.ts`, `nav-sim.ts`, `rate-limit-check.ts`, `demo-ready.ts`. Stage 9 `seed.ts` also writes a reminder.
 
 ### 6.5 Free-tier notes
 
 - Accounts created after 15 Jul 2025 get sign-up credits. The Free plan may block Bedrock, ECS or ELB. If so, upgrade to Paid (credits still apply). Check Billing > Credits.
 - Run Fargate and ALB only during testing and demo. Destroy voice after judging: `terraform destroy -target=module.voice`.
-- Not free (budget for it): ALB + Fargate hours, Nova 2 Sonic audio tokens, Translate, Location (cents), Twilio minutes (not AWS). Check the pricing pages before relying on estimates.
+- Not free (budget for it): ALB + Fargate hours, Nova 2 Sonic audio tokens, Location (cents), Twilio minutes (not AWS). Check the pricing pages before relying on estimates.
 - Twilio trial: plays a trial message, requires the callee to press a key, calls only verified numbers. Use your own verified phones, or top up slightly, or use Exotel. Each bridged minute costs two legs: cap bridges with `DEMO_MAX_BRIDGE_SECONDS=120`, vendor Q&A with `VENDOR_QA_MAX_SECONDS=60`, reminder retries max 1.
 
 ## 7. Data model
@@ -177,7 +176,7 @@ DynamoDB, provisioned 5/5, TTL where noted.
 | vendor_checks | checkId | none       | phone, query, candidates[], chosenPlaceId, userCallSid, vendorCallSid, answers, status, ttl |
 | call_log      | callSid | none       | phone, type, startedAt, endedAt, outcome, durationSec                                       |
 
-GSIs: reminders by status + fireAtUtc, vendor_checks by vendorCallSid. Cache maps and translate results in DynamoDB with 24 h TTL (add a small cache table, still inside the 25 RCU/WCU budget).
+GSIs: reminders by status + fireAtUtc, vendor_checks by vendorCallSid. Cache maps results in DynamoDB with 24 h TTL (add a small cache table, still inside the 25 RCU/WCU budget).
 
 ## 8. Voice runtime and tools
 
@@ -257,7 +256,7 @@ Transcribe Streaming (hi-IN) + Bedrock Converse + Polly (hi-IN, pcm 8000). Same 
 
 ### Stage 4: Maps and place search (about 2 h)
 
-Implement `packages/maps`: `MapsProvider { searchPlaces, getPlace, geocode, route, routeMatrix }`, an Amazon Location adapter (geo-places, geo-routes; verify package and command names in the AWS SDK docs), a Google adapter, a distance/rating/openNow ranker, DynamoDB cache (24 h TTL), Translate helper for place text. Add tools `find_places` and `get_place` with city/area bias from the user profile. Add `scripts/maps-compare.ts` and `test/fixtures/queries.json` (10 queries around the demo area). Add Location IAM to the voice task role after checking provider docs for actions.
+Implement `packages/maps`: `MapsProvider { searchPlaces, getPlace, geocode, route, routeMatrix }`, an Amazon Location adapter (geo-places, geo-routes; verify package and command names in the AWS SDK docs), a Google adapter, a distance/rating/openNow ranker, DynamoDB cache (24 h TTL). Place text stays in the provider's language and the Hindi system prompt tells Sonic to say it in Hindi (no Amazon Translate). Add tools `find_places` and `get_place` with city/area bias from the user profile. Add `scripts/maps-compare.ts` and `test/fixtures/queries.json` (10 queries around the demo area). Add Location IAM to the voice task role after checking provider docs for actions.
 
 Acceptance: compare script run. Pick Amazon Location if 8 of 10 resolve correctly, else Google. By phone: "mujhe plumber chahiye" returns 3 options spoken in Hindi.
 
@@ -295,7 +294,7 @@ Acceptance: "3 minute mein yaad dilao" by voice -> call arrives -> press 2 snooz
 
 ### Stage 8: Capability B, voice navigation (about 3 h)
 
-Nav FSM: `ASK_DEST -> CONFIRM_DEST -> ASK_LANDMARK -> CONFIRM_LANDMARK -> GUIDING -> ARRIVED`. Pedestrian route, steps condensed to under 15 words, distances rounded, translated to Hindi. Any utterance with a landmark triggers `set_location` (re-anchor). "pahunch gaya" advances the step. If the new location is more than 150 m from the polyline, recompute. `nearest_facility` speaks the closest two with minutes.
+Nav FSM: `ASK_DEST -> CONFIRM_DEST -> ASK_LANDMARK -> CONFIRM_LANDMARK -> GUIDING -> ARRIVED`. Pedestrian route, steps condensed to under 15 words, distances rounded, said in Hindi by Sonic. Any utterance with a landmark triggers `set_location` (re-anchor). "pahunch gaya" advances the step. If the new location is more than 150 m from the polyline, recompute. `nearest_facility` speaks the closest two with minutes.
 
 Implement nav FSM in `packages/agent`, tools `set_destination`, `confirm_destination`, `set_location`, `confirm_location`, `next_step`, `repeat_step`, `nearest_facility` using MapsProvider. Persist `nav_sessions` with TTL 6 h. Write a pure, unit-tested step condenser and a polyline distance helper (150 m configurable). Add `scripts/nav-sim.ts` feeding landmark strings and printing spoken steps.
 
@@ -363,20 +362,20 @@ Never cut: Stages 2, 3, 5 and the DTMF confirmation rules.
 
 Update after every stage. Do not start the next stage until the user approves the current one.
 
-| Stage                        | Status      | Real-phone tested | Notes                                                                                                                                                                                                                                      |
-| ---------------------------- | ----------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 0 Scaffold + bootstrap       | in progress | n/a               | Local checks passed. State bucket apply is blocked until AWS credentials work.                                                                                                                                                             |
-| 1 Network/data/params/budget | in progress | n/a               | Seven tables, no cache table. Every table and GSI is 5/5 (45/45). Apply is blocked until AWS credentials work.                                                                                                                             |
-| 2 Telephony echo             | in progress | no                | Codec, echo server, Twilio Lambdas, voice/api Terraform, and Dockerfile are written. Apply, a Twilio number, and a real-phone call are still blocked.                                                                                      |
-| 3 Sonic Hindi (gate)         | in progress | no                | SonicSession, Hindi prompt, barge-in, probe script, and Bedrock IAM are written. Apply, Bedrock access, and the real-phone gate are still blocked.                                                                                         |
-| 4 Maps                       | in progress | no                | MapsProvider, Amazon/Google adapters, ranker, 24 h memory cache, find_places/get_place, and maps-compare are written. The DynamoDB cache table stays out per the Stage 1 decision. Compare script and phone search still need credentials. |
-| 5 A vendor check + bridge    | in progress | no                | Vendor FSM, DTMF confirm, vendor Sonic leg, SQS status consumer, and place-call script are written. Two-phone acceptance still needs Twilio numbers, AWS apply, and a public WSS URL.                                                      |
-| 6 D contacts + emergency     | in progress | no                | Contact match, DTMF confirm, DTMF 0 emergency, Dial TwiML, SMS, and seed script are written. Phone acceptance still needs Twilio numbers, AWS apply, and seeded test contacts.                                                             |
-| 7 C reminders                | in progress | no                | Reminder tools, DTMF confirm, one-time schedules, retry state machine, SMS fallback, and fire-reminder are written. Phone acceptance still needs Twilio numbers, AWS apply, and a public WSS URL.                                          |
-| 8 B navigation               | in progress | no                | Nav FSM, step condenser, polyline off-route check, nav tools, nav_sessions persistence, and nav-sim are written. Phone walk acceptance still needs maps credentials and a real call.                                                       |
-| 9 Profile setup              | in progress | n/a               | Seed script writes the demo user, contacts, and a reminder. The optional dashboard stays on the cut line. Apply still needs working AWS credentials.                                                                                       |
-| 10 Observability/security    | in progress | n/a               | Dashboard, alarms, DynamoDB daily counters, PIN lockout, Twilio signature checks, and IAM.md are written. Live dashboard and alarm acceptance still need AWS apply.                                                                        |
-| 11 Demo                      | todo        |                   |                                                                                                                                                                                                                                            |
+| Stage                        | Status      | Real-phone tested | Notes                                                                                                                                                                                                                                                                                            |
+| ---------------------------- | ----------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0 Scaffold + bootstrap       | in progress | n/a               | Local checks passed. State bucket apply is blocked until AWS credentials work.                                                                                                                                                                                                                   |
+| 1 Network/data/params/budget | in progress | n/a               | Seven tables, no cache table. Every table and GSI is 5/5 (45/45). Apply is blocked until AWS credentials work.                                                                                                                                                                                   |
+| 2 Telephony echo             | in progress | no                | Codec, echo server, Twilio Lambdas, voice/api Terraform, and Dockerfile are written. Apply, a Twilio number, and a real-phone call are still blocked.                                                                                                                                            |
+| 3 Sonic Hindi (gate)         | in progress | no                | SonicSession, Hindi prompt, barge-in, probe script, and Bedrock IAM are written. `sonic-probe.ts` gets Hindi speech back from Nova 2 Sonic in us-east-1. The real-phone gate still needs a Twilio number.                                                                                        |
+| 4 Maps                       | in progress | no                | MapsProvider, Amazon/Google adapters, ranker, 24 h memory cache, find_places/get_place, and maps-compare are written. The DynamoDB cache table stays out per the Stage 1 decision. Amazon Translate is removed; Sonic says place text in Hindi. Compare script and phone search are not run yet. |
+| 5 A vendor check + bridge    | in progress | no                | Vendor FSM, DTMF confirm, vendor Sonic leg, SQS status consumer, and place-call script are written. Two-phone acceptance still needs Twilio numbers, AWS apply, and a public WSS URL.                                                                                                            |
+| 6 D contacts + emergency     | in progress | no                | Contact match, DTMF confirm, DTMF 0 emergency, Dial TwiML, SMS, and seed script are written. Phone acceptance still needs Twilio numbers, AWS apply, and seeded test contacts.                                                                                                                   |
+| 7 C reminders                | in progress | no                | Reminder tools, DTMF confirm, one-time schedules, retry state machine, SMS fallback, and fire-reminder are written. Phone acceptance still needs Twilio numbers, AWS apply, and a public WSS URL.                                                                                                |
+| 8 B navigation               | in progress | no                | Nav FSM, step condenser, polyline off-route check, nav tools, nav_sessions persistence, and nav-sim are written. Route steps stay in English and Sonic says them in Hindi. Phone walk acceptance still needs a real call.                                                                        |
+| 9 Profile setup              | in progress | n/a               | Seed script writes the demo user, contacts, and a reminder. The optional dashboard stays on the cut line. Apply still needs working AWS credentials.                                                                                                                                             |
+| 10 Observability/security    | in progress | n/a               | Dashboard, alarms, DynamoDB daily counters, PIN lockout, Twilio signature checks, and IAM.md are written. Live dashboard and alarm acceptance still need AWS apply.                                                                                                                              |
+| 11 Demo                      | done        | no                | demo-ready seeds data and prints the phone checklist. README has setup, architecture, and the demo script. Real-phone acceptance still needs AWS credentials, a Twilio number, and a public WSS URL.                                                                                             |
 
 ## 15. Risks
 

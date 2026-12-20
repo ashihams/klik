@@ -19,7 +19,6 @@ Assumed by `ecs-tasks.amazonaws.com`.
 - `bedrock:InvokeModel`, `bedrock:InvokeModelWithBidirectionalStream` on the configured Nova 2 Sonic model
 - `geo-places:SearchText`, `geo-places:GetPlace`, `geo-places:Geocode` on the default geo-places provider
 - `geo-routes:CalculateRoutes`, `geo-routes:CalculateRouteMatrix` on the default geo-routes provider
-- `translate:TranslateText` on `*`
 - `dynamodb:GetItem`, `dynamodb:UpdateItem` on the users table
 - `dynamodb:GetItem`, `dynamodb:PutItem`, `dynamodb:UpdateItem`, `dynamodb:Query` on vendor_checks and its `vendorCallSid` index
 - `sqs:ReceiveMessage`, `sqs:DeleteMessage`, `sqs:GetQueueAttributes` on the call-events queue
