@@ -30,7 +30,7 @@ Terraform AWS provider 6.75.0 has no support for these. Each one is a script or 
 | Advanced speech model on each locale    | Not in the provider. `update-bot-locale --speech-recognition-settings` accepts only `Standard`, `Neural`, `Deepgram` in AWS CLI 2.36.49. | **Console**: Lex bot > locale > Speech configuration > Advanced. Then rerun `release-bot.sh`.                                             |
 | Set voice to agentic voice Katie        | The flow language `UpdateContactTextToSpeechVoice` action documents no agentic voice provider field.                                     | **Console**: edit the inbound flow, Set voice block, provider Amazon Connect agentic voice, language Hindi, voice Katie. Export the flow. |
 
-The Terraform-managed flow uses Polly **Kiara** (Generative, `hi-IN`, feminine) as the fallback voice. After the console change, export the flow JSON and compare it with the template. If the export shows the agentic voice fields, they go into `inbound.ts` and the console step goes away. Until then, a later `terraform apply` puts Kiara back, so make the console change after the last apply.
+The Terraform-managed flow uses Polly **Kiara** (Generative, `hi-IN`, feminine) as the fallback voice. After the console change, export the flow JSON and compare it with the template. If the export shows the agentic voice fields, they go into `inbound.ts` and the console step goes away. Until then, a later `terraform apply` puts Kiara back, so make both console changes last, right before testing or recording, and do not apply again afterwards. Test with Kiara first: Hindi quality matters more than the voice name.
 
 ## UNVERIFIED
 
@@ -77,18 +77,26 @@ sh scripts/connect/release-bot.sh
 terraform -chdir=infra/environments/connect plan -out tfplan
 terraform -chdir=infra/environments/connect apply tfplan
 
-# 6. Console: Advanced speech model on hi_IN and en_IN, rerun release-bot.sh,
-#    then the inbound flow's Set voice block to agentic voice Katie, publish.
-
-# 7. Call the number
+# 6. First call, with the Terraform fallback voice (Polly Kiara) and the default speech model.
+#    Judge Hindi quality here. This call is also the test of the UNVERIFIED items.
 terraform -chdir=infra/environments/connect output -raw phone_number
 
-# 8. Destroy
-sh scripts/connect/unrelease-bot.sh
-terraform -chdir=infra/environments/connect destroy
+# 7. Last, right before testing or recording, in the console:
+#    a. Lex locale hi_IN and en_IN: Speech configuration > Advanced
+#    b. sh scripts/connect/release-bot.sh   (rebuilds and publishes a new version on alias live)
+#    c. Inbound flow: Set voice block > Amazon Connect agentic voice, Hindi, Katie. Publish.
+#    Do not run terraform apply after this: it puts the flow back to Kiara.
+
+# 8. Destroy the Connect stack only (runs unrelease-bot.sh, then terraform destroy)
+make connect-destroy
 ```
 
-The Makefile has the same steps as `make connect-build`, `connect-plan`, `connect-deploy`, `connect-release` and `connect-destroy`. `make destroy` still destroys the Twilio demo stack.
+**Never run `make destroy` for this stack.** It destroys the Twilio demo stack. `make connect-destroy` runs `scripts/connect/unrelease-bot.sh` first, then `terraform destroy` on `infra/environments/connect`. The Makefile also has `connect-build`, `connect-plan`, `connect-deploy` and `connect-release`.
+
+### First call checklist
+
+- Record any failure with the exact error: the release script output, the CloudWatch flow log under `/aws/connect/<instance alias>`, and the Lambda logs under `/aws/lambda/klikn-connect-*`. Check each against the UNVERIFIED list above.
+- The number is a US local DID. If a call from an Indian SIM does not connect, call any other US number from the same SIM. If that also fails, the SIM's international calling is the problem, not Connect.
 
 ## Cost drivers
 
