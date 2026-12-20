@@ -51,6 +51,10 @@ export const I18N_KEYS = [
   "nearestFacility",
   "nextDestination",
   "nextLandmark",
+  "connectGreeting",
+  "connectGoodbye",
+  "connectError",
+  "connectNotReady",
 ] as const;
 
 export type I18nKey = (typeof I18N_KEYS)[number];
@@ -108,6 +112,11 @@ const STRINGS: Record<SupportedLanguage, Record<I18nKey, string>> = {
     nearestFacility: "{first} {firstMin} मिनट। {second} {secondMin} मिनट।",
     nextDestination: "अगली जगह {name} है। हाँ के लिए 1, आगे के लिए 2 दबाइए।",
     nextLandmark: "अगली जगह {name} है। हाँ के लिए 1, आगे के लिए 2 दबाइए।",
+    connectGreeting:
+      "नमस्ते, मैं क्लिक्न हूँ। मैं रास्ता बता सकती हूँ और दुकानें ढूँढ सकती हूँ। बोलिए। दोहराने के लिए 9 दबाइए।",
+    connectGoodbye: "धन्यवाद, मैं कॉल बंद करती हूँ। नमस्ते।",
+    connectError: "माफ़ कीजिए, मैं अभी जवाब नहीं दे सकती। थोड़ी देर बाद फिर कॉल कीजिए।",
+    connectNotReady: "यह सुविधा मैं जल्द दे सकूँगी। कुछ और बताइए।",
   },
   en: {
     greeting: "Hello, this is Klikn. How can I help? Press 9 to repeat.",
@@ -161,6 +170,11 @@ const STRINGS: Record<SupportedLanguage, Record<I18nKey, string>> = {
     nearestFacility: "{first} {firstMin} minutes. {second} {secondMin} minutes.",
     nextDestination: "The next place is {name}. Press 1 for yes, 2 to continue.",
     nextLandmark: "The next place is {name}. Press 1 for yes, 2 to continue.",
+    connectGreeting:
+      "Hello, this is Klikn. I can give directions and find shops. Go ahead. Press 9 to repeat.",
+    connectGoodbye: "Thank you, I am ending the call. Goodbye.",
+    connectError: "Sorry, I cannot answer right now. Please call again in a little while.",
+    connectNotReady: "This feature is coming soon. Tell me something else.",
   },
 };
 

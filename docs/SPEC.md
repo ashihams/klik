@@ -376,6 +376,7 @@ Update after every stage. Do not start the next stage until the user approves th
 | 9 Profile setup              | in progress | n/a               | Seed script writes the demo user, contacts, and a reminder. The optional dashboard stays on the cut line. Apply still needs working AWS credentials.                                                                                                                                             |
 | 10 Observability/security    | in progress | n/a               | Dashboard, alarms, DynamoDB daily counters, PIN lockout, Twilio signature checks, and IAM.md are written. Live dashboard and alarm acceptance still need AWS apply.                                                                                                                              |
 | 11 Demo                      | done        | no                | demo-ready seeds data and prints the phone checklist. README has setup, architecture, and the demo script. Real-phone acceptance still needs AWS credentials, a Twilio number, and a public WSS URL.                                                                                             |
+| C1 Connect infra             | in progress | no                | Branch `connect-migration`. Connect instance, US DID, queue, Lex hi_IN/en_IN bot, Lambdas, IAM, SSM and budget in `infra/environments/connect`; release-bot.sh for steps the provider lacks. Validated locally, not applied. See docs/CONNECT.md.                                                |
 
 ## 15. Risks
 

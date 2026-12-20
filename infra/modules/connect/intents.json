@@ -1,0 +1,62 @@
+{
+  "FindPlaces": {
+    "hi_IN": [
+      "पास में दुकान ढूँढो",
+      "मेडिकल स्टोर कहाँ है",
+      "पास में अस्पताल",
+      "किराने की दुकान चाहिए",
+      "नज़दीक दवाई की दुकान"
+    ],
+    "en_IN": [
+      "find a shop nearby",
+      "where is a medical store",
+      "nearest hospital",
+      "I need a grocery shop",
+      "find a pharmacy near me"
+    ]
+  },
+  "Navigate": {
+    "hi_IN": ["रास्ता बताओ", "मुझे बाज़ार जाना है", "स्टेशन कैसे जाऊँ", "मंदिर का रास्ता", "घर का रास्ता बताइए"],
+    "en_IN": [
+      "give me directions",
+      "I want to go to the market",
+      "how do I reach the station",
+      "route to the temple",
+      "take me home"
+    ]
+  },
+  "NextStep": {
+    "hi_IN": ["आगे बताओ", "अगला कदम", "फिर क्या करूँ", "आगे का रास्ता"],
+    "en_IN": ["next step", "what next", "continue", "go on"]
+  },
+  "RepeatStep": {
+    "hi_IN": ["फिर से बोलो", "दोबारा बताओ", "दोहराइए", "समझ नहीं आया"],
+    "en_IN": ["say that again", "repeat", "repeat that", "I did not understand"]
+  },
+  "CreateReminder": {
+    "hi_IN": ["याद दिलाना", "मुझे दवाई की याद दिलाओ", "कल सुबह याद दिलाना", "शाम को याद दिलाना"],
+    "en_IN": [
+      "remind me",
+      "remind me to take my medicine",
+      "set a reminder for tomorrow morning",
+      "remind me in the evening"
+    ]
+  },
+  "FindContact": {
+    "hi_IN": ["बेटी का नंबर", "रवि को फ़ोन करो", "भाई का नंबर बताओ", "अनिता से बात करनी है"],
+    "en_IN": [
+      "my daughter's number",
+      "call Ravi",
+      "what is my brother's number",
+      "I want to talk to Anita"
+    ]
+  },
+  "Emergency": {
+    "hi_IN": ["मदद चाहिए", "आपातकाल", "बचाओ", "एम्बुलेंस चाहिए"],
+    "en_IN": ["I need help", "emergency", "help me", "I need an ambulance"]
+  },
+  "Goodbye": {
+    "hi_IN": ["बस इतना ही", "धन्यवाद", "फ़ोन रखो", "ठीक है बाय"],
+    "en_IN": ["that is all", "thank you", "goodbye", "hang up"]
+  }
+}

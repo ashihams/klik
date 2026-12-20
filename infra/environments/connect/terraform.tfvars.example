@@ -1,0 +1,15 @@
+region      = "us-east-1"
+owner       = "your-name"
+alert_email = "you@example.com"
+
+# Local DID in the US. Optional prefix such as "+1212" picks an area code.
+phone_country_code = "US"
+phone_type         = "DID"
+phone_prefix       = ""
+
+default_language        = "hi"
+demo_max_bridge_seconds = 120
+budget_limit_usd        = 10
+
+# Leave empty on the first apply. scripts/connect/release-bot.sh prints the value.
+lex_bot_alias_id = ""

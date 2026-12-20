@@ -190,6 +190,16 @@ npx tsx scripts/maps-compare.ts
 
 Keep Amazon Location when 8 of 10 fixture queries resolve.
 
+## Amazon Connect build (branch `connect-migration`)
+
+An inbound Hindi agent on Amazon Connect agentic voice, built alongside the Twilio stack in `infra/environments/connect`. Full apply order, cost drivers and unverified items are in [docs/CONNECT.md](docs/CONNECT.md).
+
+Steps the Terraform provider cannot do:
+
+- `scripts/connect/release-bot.sh`: builds the Lex locales, creates a bot version, creates or updates the alias `live` with the Lambda code hook, and associates it with the Connect instance (`aws lexv2-models build-bot-locale`, `create-bot-version`, `create-bot-alias`/`update-bot-alias`, `aws connect associate-bot`).
+- `scripts/connect/unrelease-bot.sh`: reverses that before `terraform destroy` (`aws connect disassociate-bot`, `aws lexv2-models delete-bot-alias`, `delete-bot-version`).
+- Console: set each Lex locale's speech model to Advanced, and set the inbound flow's Set voice block to agentic voice Katie.
+
 ## Demo script
 
 Use your own verified phones. Do not call real shops.
