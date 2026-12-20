@@ -1,4 +1,4 @@
-import { findRankedPlaces, getTranslatedPlace, type MapsRuntime } from "@klikn/maps";
+import { findRankedPlaces, type MapsRuntime } from "@klikn/maps";
 import type { SupportedLanguage } from "@klikn/shared";
 import { z } from "zod";
 import { matchContacts, primaryEmergency } from "./contact-match.js";
@@ -353,7 +353,7 @@ export async function runTool(
   if (name === "get_place") {
     if (!runtime.maps) return { ok: false, error: "maps unavailable" };
     const args = getPlaceArgsSchema.parse(rawArgs ?? {});
-    const place = await getTranslatedPlace(runtime.maps, args.placeId);
+    const place = await runtime.maps.provider.getPlace(args.placeId);
     return place ? { ok: true, place } : { ok: false, error: "not found" };
   }
   if (name === "propose_vendor_check") {

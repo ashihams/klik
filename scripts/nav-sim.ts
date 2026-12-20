@@ -41,12 +41,10 @@ class FakeMaps implements MapsProvider {
 
 const maps: MapsRuntime = {
   provider: new FakeMaps(),
-  translate: { toHindi: async (text: string) => text } as MapsRuntime["translate"],
-  language: "en",
   bias: {},
 };
 
-const nav = new NavManager({ store: new MemoryNavStore(), maps, language: "en" });
+const nav = new NavManager({ store: new MemoryNavStore(), maps });
 
 await nav.setDestination(phone, "clinic");
 await nav.confirmDestination(phone, "clinic");

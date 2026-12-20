@@ -9,7 +9,7 @@ import {
   VendorCheckManager,
   type RateLimiter,
 } from "@klikn/agent";
-import { createMapsProvider, TranslateHelper, type MapsRuntime } from "@klikn/maps";
+import { createMapsProvider, type MapsRuntime } from "@klikn/maps";
 import { createLogger, loadEnv, maskPhone } from "@klikn/shared";
 import Fastify from "fastify";
 import twilio from "twilio";
@@ -285,8 +285,6 @@ export async function buildServer() {
             region: env.APP_REGION,
             googleKey,
           }),
-          translate: new TranslateHelper(env.APP_REGION),
-          language: env.DEFAULT_LANGUAGE,
           bias,
         };
       } catch (error) {
@@ -305,7 +303,6 @@ export async function buildServer() {
           ? new NavManager({
               store: createNavStore(),
               maps,
-              language: env.DEFAULT_LANGUAGE,
               offRouteMeters: env.NAV_OFF_ROUTE_METERS,
             })
           : undefined,

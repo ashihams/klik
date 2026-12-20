@@ -25,6 +25,9 @@ export function buildSystemPrompt(language: SupportedLanguage): string {
       "For walking directions, use set_destination, then set_location for each landmark.",
       "If the caller says pahunch gaya, call next_step. Use repeat_step to say the current step again.",
       "Any new landmark should call set_location to re-anchor. Use nearest_facility for nearby help.",
+      "Tool results give place names, addresses, and route steps in English.",
+      "Say them to the caller in Hindi, with directions and distances in Hindi words.",
+      "Keep the proper names of shops, roads, and landmarks as they are.",
       "If the caller wants to hang up, call the end_call tool.",
       `If the caller is ending the call, say: ${t("hi", "goodbye")}`,
       "Do not claim you placed a call, bridged a call, or saved a reminder.",
@@ -65,6 +68,10 @@ export function continueCue(language: SupportedLanguage): string {
 
 export function goodbyeCue(language: SupportedLanguage): string {
   return `The caller asked to hang up. Speak this goodbye now: ${t(language, "goodbye")}`;
+}
+
+export function navStepCue(step: string): string {
+  return `Say this walking step to the caller in Hindi now, in one short sentence: ${step}`;
 }
 
 export function buildVendorPrompt(need: string): string {

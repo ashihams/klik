@@ -23,7 +23,7 @@ export { activeCallsEmf, reminderOutcomeEmf, turnLatencyEmf, vendorOutcomeEmf } 
 export { MemoryRateLimiter, calendarDate, limitError } from "./rate-limit.js";
 export type { RateKind, RateLimiter } from "./rate-limit.js";
 export { isPinLocked, PIN_LOCKOUT_FAILURES } from "./pin-lock.js";
-export { buildSystemPrompt, continueCue, goodbyeCue, greetingCue } from "./prompts.js";
+export { buildSystemPrompt, continueCue, goodbyeCue, greetingCue, navStepCue } from "./prompts.js";
 export { SonicSession } from "./sonic-session.js";
 export { TOOLS, runTool } from "./tools.js";
 export { VendorCheckManager } from "./vendor-check.js";
