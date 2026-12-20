@@ -8,6 +8,16 @@ output "public_subnet_ids" {
   value       = module.network.public_subnet_ids
 }
 
+output "private_subnet_ids" {
+  description = "Private subnet ids behind the NAT gateway. Empty when the NAT gateway is off."
+  value       = module.network.private_subnet_ids
+}
+
+output "nat_public_ip" {
+  description = "Fixed outbound IP of the voice task when the NAT gateway is on."
+  value       = module.network.nat_public_ip
+}
+
 output "alb_security_group_id" {
   description = "ALB security group id."
   value       = module.network.alb_security_group_id

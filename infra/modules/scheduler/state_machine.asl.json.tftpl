@@ -30,7 +30,7 @@
       "ResultPath": "$.result",
       "Catch": [
         {
-          "ErrorEquals": ["States.Timeout", "States.TaskFailed", "States.ALL"],
+          "ErrorEquals": ["States.ALL"],
           "ResultPath": "$.error",
           "Next": "RetryOrSms"
         }

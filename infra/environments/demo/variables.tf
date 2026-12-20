@@ -138,6 +138,12 @@ variable "image_tag" {
   default     = "stage11"
 }
 
+variable "enable_nat_gateway" {
+  description = "Run the voice task in private subnets behind one NAT gateway. Billed per hour while it exists."
+  type        = bool
+  default     = false
+}
+
 variable "enable_alb" {
   description = "Create the public voice ALB. Leave false when using ngrok."
   type        = bool

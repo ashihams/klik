@@ -4,7 +4,9 @@ Voice assistant for feature phones. A person calls a normal phone number and tal
 
 Build spec: [docs/SPEC.md](docs/SPEC.md). IAM roles: [docs/IAM.md](docs/IAM.md). Product notes from the earlier one-pager are in `klik spec.pdf`. Where they disagree, `docs/SPEC.md` wins.
 
-Stages 0 through 11 are written. AWS on this machine still rejects the current access key (`InvalidClientTokenId`), so nothing has been applied. The Twilio account is a trial account with **zero incoming numbers**, so a real keypad-phone call cannot run yet. Tag `v1-demo` only after that phone checklist passes.
+Stages 0 through 11 are written. The demo stack is applied in `ap-south-1`, with Bedrock in `us-east-1`, and `scripts/sonic-probe.ts` gets Hindi speech back from Nova 2 Sonic. The Twilio account is a trial account with **zero incoming numbers**, so a real keypad-phone call cannot run yet. Tag `v1-demo` only after that phone checklist passes.
+
+Place names and route steps come back from Amazon Location in English. The Hindi system prompt tells Sonic to say them in Hindi, so there is no Amazon Translate step.
 
 ## Architecture
 
@@ -27,21 +29,21 @@ flowchart LR
 
 ## AWS services
 
-| Service                                 | Use                                                            |
-| --------------------------------------- | -------------------------------------------------------------- |
-| Amazon Nova 2 Sonic on Bedrock          | Hindi speech-to-speech, default voice `kiara`                  |
-| Amazon Location geo-places / geo-routes | Place search and walking routes                                |
-| Amazon Translate                        | Place and route text into Hindi                                |
-| DynamoDB                                | Users, contacts, reminders, calls, vendor checks, nav sessions |
-| ECS Fargate + ECR                       | Voice WebSocket server                                         |
-| ALB + ACM                               | Public WSS when `enable_alb` is true                           |
-| API Gateway + Lambda                    | Twilio voice and status webhooks                               |
-| EventBridge Scheduler                   | One-time reminder schedules                                    |
-| Step Functions                          | Reminder retry, one retry, then SMS                            |
-| SQS                                     | Call status events and DLQ                                     |
-| SSM Parameter Store                     | Config strings and Twilio SecureStrings                        |
-| CloudWatch                              | Logs, dashboard `klikn-demo-ops`, alarms                       |
-| AWS Budgets                             | Monthly cost alarm                                             |
+| Service                                 | Use                                                                                        |
+| --------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Amazon Nova 2 Sonic on Bedrock          | Hindi speech-to-speech, default voice `kiara`                                              |
+| Amazon Location geo-places / geo-routes | Place search and walking routes                                                            |
+| DynamoDB                                | Users, contacts, reminders, calls, vendor checks, nav sessions                             |
+| ECS Fargate + ECR                       | Voice WebSocket server                                                                     |
+| ALB + ACM                               | Public WSS when `enable_alb` is true                                                       |
+| VPC + NAT Gateway                       | Private subnets and fixed outbound IP for the voice task when `enable_nat_gateway` is true |
+| API Gateway + Lambda                    | Twilio voice and status webhooks                                                           |
+| EventBridge Scheduler                   | One-time reminder schedules                                                                |
+| Step Functions                          | Reminder retry, one retry, then SMS                                                        |
+| SQS                                     | Call status events and DLQ                                                                 |
+| SSM Parameter Store                     | Config strings and Twilio SecureStrings                                                    |
+| CloudWatch                              | Logs, dashboard `klikn-demo-ops`, alarms                                                   |
+| AWS Budgets                             | Monthly cost alarm                                                                         |
 
 ## Setup
 
@@ -70,7 +72,7 @@ aws sts get-caller-identity
 
 `get-caller-identity` must print your account. Until it does, skip every Terraform apply.
 
-Enable Amazon Nova 2 Sonic in the Bedrock console for `ap-northeast-1` if the region still asks for model access. That console check is the one manual AWS step.
+Check Nova 2 Sonic with a real invoke (`scripts/sonic-probe.ts`, step 9) instead of trusting the console. `authorizationStatus` can read `NOT_AUTHORIZED` while invocation works. Only enable the model in the Bedrock console for `bedrock_region` if the probe is denied.
 
 ### 3. Bootstrap the state bucket
 

@@ -52,8 +52,19 @@ variable "vpc_id" {
 }
 
 variable "public_subnet_ids" {
-  description = "Public subnet ids."
+  description = "Public subnet ids for the ALB."
   type        = list(string)
+}
+
+variable "task_subnet_ids" {
+  description = "Subnets for the voice task. Private subnets when a NAT gateway exists, public subnets otherwise."
+  type        = list(string)
+}
+
+variable "assign_public_ip" {
+  description = "Give the voice task a public IP. Must be true in public subnets and false behind a NAT gateway."
+  type        = bool
+  default     = true
 }
 
 variable "alb_security_group_id" {
