@@ -282,7 +282,7 @@ export const USER_TOOLS: ToolDefinition[] = [
   },
   {
     name: "end_call",
-    description: "Stub hang-up request. Stage 3 records the request and does not drop the call.",
+    description: "Hang up when the caller is done. The server says goodbye and ends the call.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -317,7 +317,7 @@ export interface ToolRuntime {
   maps?: MapsRuntime;
   vendor?: VendorCheckManager;
   phone?: string;
-  userCallSid?: string;
+  userContactId?: string;
   lastCandidates?: VendorCandidate[];
   lastQuery?: string;
   lastContacts?: ContactMatch[];
@@ -336,7 +336,7 @@ export async function runTool(
 ): Promise<unknown> {
   if (name === "end_call") {
     endCallArgsSchema.parse(rawArgs ?? {});
-    return { ok: true, stub: true };
+    return { ok: true };
   }
   if (name === "find_places") {
     if (!runtime.maps) return { ok: false, error: "maps unavailable" };
@@ -357,16 +357,18 @@ export async function runTool(
     return place ? { ok: true, place } : { ok: false, error: "not found" };
   }
   if (name === "propose_vendor_check") {
-    if (!runtime.vendor || !runtime.phone || !runtime.userCallSid) {
+    if (!runtime.vendor || !runtime.phone || !runtime.userContactId) {
       return { ok: false, error: "vendor check unavailable" };
     }
     const args = proposeVendorArgsSchema.parse(rawArgs ?? {});
     const candidates = await fillPhones(runtime, args.placeId);
+    const need = [runtime.lastQuery ?? args.placeId, ...(args.items ?? [])].join(", ");
     try {
       const check = await runtime.vendor.propose({
         phone: runtime.phone,
-        query: runtime.lastQuery ?? args.placeId,
-        userCallSid: runtime.userCallSid,
+        query: need,
+        language: runtime.language ?? "hi",
+        userContactId: runtime.userContactId,
         candidates,
         chosenPlaceId: args.placeId,
       });
@@ -639,19 +641,6 @@ export async function runTool(
     }
   }
   return { ok: false, stub: true };
-}
-
-export function toolConfiguration(role: "user" | "vendor" = "user") {
-  const tools = role === "vendor" ? VENDOR_TOOLS : USER_TOOLS;
-  return {
-    tools: tools.map((tool) => ({
-      toolSpec: {
-        name: tool.name,
-        description: tool.description,
-        inputSchema: { json: JSON.stringify(tool.inputSchema) },
-      },
-    })),
-  };
 }
 
 async function fillPhones(runtime: ToolRuntime, placeId: string): Promise<VendorCandidate[]> {

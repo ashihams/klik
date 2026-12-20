@@ -1,0 +1,4 @@
+# Copy to backend.hcl, which is gitignored so the account id stays out of git.
+# Values come from: terraform -chdir=infra/bootstrap output
+bucket = "klikn-tfstate-<account id>"
+region = "us-east-1"

@@ -4,7 +4,6 @@ import { transitionReminder } from "../src/reminder-fsm.js";
 import { parseReminderTime, scheduleAt } from "../src/reminder-time.js";
 import { MemoryReminderStore, MemorySchedulePort } from "../src/reminder-types.js";
 import { runTool } from "../src/tools.js";
-import { reminderStreamTwiml } from "../src/twilio-port.js";
 
 const phone = "+919800000010";
 
@@ -109,7 +108,7 @@ describe("stage 7 reminders", () => {
       fireAtUtc: proposed.fireAtUtc,
       language: "hi",
     });
-    await reminders.markCalling(phone, proposed.reminderId, "CArem");
+    await reminders.markCalling(phone, proposed.reminderId, "reminder-contact");
     const snoozed = await reminders.snooze(phone, proposed.reminderId);
     expect(snoozed.status).toBe("scheduled");
     expect(schedules.created).toHaveLength(2);
@@ -120,11 +119,5 @@ describe("stage 7 reminders", () => {
     expect(transitionReminder("calling", "confirm")).toBe("done");
     expect(transitionReminder("calling", "snooze")).toBe("snoozed");
     expect(transitionReminder("calling", "fail")).toBe("failed");
-  });
-
-  it("builds reminder stream TwiML with the reminder id", () => {
-    const twiml = reminderStreamTwiml("wss://voice.example/media", "rem-1");
-    expect(twiml).toContain('value="reminder"');
-    expect(twiml).toContain("rem-1");
   });
 });

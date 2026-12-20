@@ -12,6 +12,8 @@ override.tf.json
 *_override.tf
 *_override.tf.json
 .terraform.tfstate.lock.info
+tfplan
+*.tfplan
 *.tfvars
 !*.tfvars.example
 .env

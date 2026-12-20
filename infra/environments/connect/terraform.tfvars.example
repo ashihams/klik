@@ -1,0 +1,20 @@
+region      = "us-east-1"
+owner       = "your-name"
+alert_email = "you@example.com"
+
+# Local DID in the US. Optional prefix such as "+1212" picks an area code.
+phone_country_code = "US"
+phone_type         = "DID"
+phone_prefix       = ""
+
+default_language        = "hi"
+agent_model_id          = "amazon.nova-lite-v1:0"
+demo_max_bridge_seconds = 120
+vendor_qa_max_seconds   = 60
+budget_limit_usd        = 10
+
+# Demo safety: send every shop call to your own phone instead of the real shop.
+vendor_number_override = ""
+
+# Optional: leave empty for a random alias such as klikn-a1b2c3. Globally unique.
+instance_alias = ""

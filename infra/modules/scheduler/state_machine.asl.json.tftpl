@@ -1,5 +1,5 @@
 {
-  "Comment": "Klikn reminder call, one retry, then SMS fallback.",
+  "Comment": "Klikn reminder call through Amazon Connect: one retry, then mark the reminder failed.",
   "StartAt": "PlaceCall",
   "States": {
     "PlaceCall": {
@@ -12,6 +12,13 @@
         "attempts.$": "$.attempts"
       },
       "ResultPath": "$.call",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "RetryOrFail"
+        }
+      ],
       "Next": "WaitForResult"
     },
     "WaitForResult": {
@@ -26,13 +33,13 @@
           "reminderId.$": "$.reminderId"
         }
       },
-      "TimeoutSeconds": 60,
+      "TimeoutSeconds": ${answer_wait_seconds},
       "ResultPath": "$.result",
       "Catch": [
         {
           "ErrorEquals": ["States.ALL"],
           "ResultPath": "$.error",
-          "Next": "RetryOrSms"
+          "Next": "RetryOrFail"
         }
       ],
       "Next": "CheckResult"
@@ -46,7 +53,7 @@
           "Next": "MarkDone"
         }
       ],
-      "Default": "RetryOrSms"
+      "Default": "RetryOrFail"
     },
     "MarkDone": {
       "Type": "Task",
@@ -58,7 +65,7 @@
       },
       "End": true
     },
-    "RetryOrSms": {
+    "RetryOrFail": {
       "Type": "Choice",
       "Choices": [
         {
@@ -67,11 +74,11 @@
           "Next": "WaitRetry"
         }
       ],
-      "Default": "SendSms"
+      "Default": "MarkFailed"
     },
     "WaitRetry": {
       "Type": "Wait",
-      "Seconds": 300,
+      "Seconds": ${retry_after_seconds},
       "Next": "Increment"
     },
     "Increment": {
@@ -82,17 +89,6 @@
         "attempts": 1
       },
       "Next": "PlaceCall"
-    },
-    "SendSms": {
-      "Type": "Task",
-      "Resource": "${worker_arn}",
-      "Parameters": {
-        "action": "send_sms",
-        "phone.$": "$.phone",
-        "reminderId.$": "$.reminderId"
-      },
-      "ResultPath": "$.sms",
-      "Next": "MarkFailed"
     },
     "MarkFailed": {
       "Type": "Task",

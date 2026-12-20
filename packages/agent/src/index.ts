@@ -1,44 +1,39 @@
-export {
-  SONIC_INPUT_SAMPLE_RATE,
-  SONIC_OUTPUT_SAMPLE_RATE,
-  TWILIO_FRAME_BYTES,
-  TWILIO_FRAME_MS,
-  TWILIO_SAMPLE_RATE,
-  bytesToPcm16,
-  chunkMulaw,
-  decodeMulaw,
-  decodeMulawSample,
-  echoMulawBase64,
-  encodeMulaw,
-  encodeMulawSample,
-  pcm16ToBytes,
-  resamplePcm16,
-  sonicPcmToTwilioFrames,
-  twilioMulawToSonicPcm,
-} from "./audio.js";
-export { CallSession } from "./call-session.js";
+export { BedrockLlm } from "./bedrock-llm.js";
+export type { BedrockLlmOptions } from "./bedrock-llm.js";
+export { CallGuard } from "./call-guard.js";
 export { CALL_STATES, transition } from "./fsm.js";
 export type { CallEvent, CallState } from "./fsm.js";
+export { appendAssistantText, appendUserText, chatMessageSchema, trimHistory } from "./llm.js";
+export type { ChatContent, ChatMessage, LlmPort, LlmReply, ToolSpec } from "./llm.js";
 export { activeCallsEmf, reminderOutcomeEmf, turnLatencyEmf, vendorOutcomeEmf } from "./metrics.js";
 export { MemoryRateLimiter, calendarDate, limitError } from "./rate-limit.js";
 export type { RateKind, RateLimiter } from "./rate-limit.js";
 export { isPinLocked, PIN_LOCKOUT_FAILURES } from "./pin-lock.js";
-export { buildSystemPrompt, continueCue, goodbyeCue, greetingCue, navStepCue } from "./prompts.js";
-export { SonicSession } from "./sonic-session.js";
-export { TOOLS, runTool } from "./tools.js";
-export { VendorCheckManager } from "./vendor-check.js";
+export { buildSystemPrompt, buildVendorPrompt, navStepCue } from "./prompts.js";
+export { TOOLS, USER_TOOLS, VENDOR_TOOLS, runTool } from "./tools.js";
+export { MemoryTelephony } from "./telephony.js";
+export type { StartVendorCallInput, TelephonyPort } from "./telephony.js";
+export { TurnEngine, localIso, newConversation } from "./turn.js";
+export type {
+  CallAction,
+  CallRole,
+  ConversationState,
+  TurnDeps,
+  TurnInput,
+  TurnResult,
+  VendorUpdate,
+} from "./turn.js";
+export { VENDOR_DIAL_TIMEOUT_MS, VendorCheckManager } from "./vendor-check.js";
 export { transitionVendor, VENDOR_STATES } from "./vendor-fsm.js";
 export { MemoryVendorStore } from "./vendor-types.js";
-export type { PendingAction, VendorCheck, VendorStore, VendorAnswers } from "./vendor-types.js";
-export { VendorSession } from "./vendor-session.js";
-export {
-  conferenceTwiml,
-  dialNumberTwiml,
-  reminderStreamTwiml,
-  vendorStreamTwiml,
-} from "./twilio-port.js";
+export type {
+  PendingAction,
+  VendorAnswers,
+  VendorCandidate,
+  VendorCheck,
+  VendorStore,
+} from "./vendor-types.js";
 export { ReminderManager } from "./reminder-manager.js";
-export { ReminderSession } from "./reminder-session.js";
 export { transitionReminder, REMINDER_EVENTS } from "./reminder-fsm.js";
 export { parseReminderTime, scheduleAt, spokenWhen } from "./reminder-time.js";
 export { MemoryReminderStore, MemorySchedulePort } from "./reminder-types.js";
@@ -49,10 +44,8 @@ export type {
   ScheduleInput,
   SchedulePort,
 } from "./reminder-types.js";
-export type { TwilioPort, CreateVendorCallInput, SendSmsInput } from "./twilio-port.js";
 export { vendorSummaryText } from "./summary.js";
 export { matchContacts, primaryEmergency } from "./contact-match.js";
-export { ContactDialer } from "./contact-call.js";
 export { hashPin, pinMatches } from "./pin.js";
 export { MemoryContactStore, MemoryPinStore } from "./contact-types.js";
 export type { ContactMatch, ContactRecord, ContactStore, UserPinStore } from "./contact-types.js";

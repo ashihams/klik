@@ -1,0 +1,575 @@
+{
+  "Version": "2019-10-30",
+  "StartAction": "6f0c1a10-0000-4000-8000-000000000001",
+  "Metadata": {
+    "EntryPointPosition": {
+      "x": 40,
+      "y": 40
+    },
+    "ActionMetadata": {
+      "6f0c1a10-0000-4000-8000-000000000001": {
+        "Position": {
+          "x": 240,
+          "y": 40
+        }
+      },
+      "6f0c1a10-0000-4000-8000-000000000002": {
+        "Position": {
+          "x": 480,
+          "y": 40
+        }
+      },
+      "6f0c1a10-0000-4000-8000-000000000003": {
+        "Position": {
+          "x": 720,
+          "y": 40
+        }
+      },
+      "6f0c1a10-0000-4000-8000-000000000004": {
+        "Position": {
+          "x": 960,
+          "y": 40
+        }
+      },
+      "6f0c1a10-0000-4000-8000-000000000005": {
+        "Position": {
+          "x": 1200,
+          "y": 40
+        }
+      },
+      "6f0c1a10-0000-4000-8000-000000000006": {
+        "Position": {
+          "x": 1440,
+          "y": 40
+        }
+      },
+      "6f0c1a10-0000-4000-8000-000000000007": {
+        "Position": {
+          "x": 240,
+          "y": 240
+        }
+      },
+      "6f0c1a10-0000-4000-8000-000000000008": {
+        "Position": {
+          "x": 480,
+          "y": 240
+        }
+      },
+      "6f0c1a10-0000-4000-8000-000000000009": {
+        "Position": {
+          "x": 720,
+          "y": 240
+        }
+      },
+      "6f0c1a10-0000-4000-8000-000000000010": {
+        "Position": {
+          "x": 960,
+          "y": 240
+        }
+      },
+      "6f0c1a10-0000-4000-8000-000000000011": {
+        "Position": {
+          "x": 1200,
+          "y": 240
+        }
+      },
+      "6f0c1a10-0000-4000-8000-000000000012": {
+        "Position": {
+          "x": 1440,
+          "y": 240
+        }
+      },
+      "6f0c1a10-0000-4000-8000-000000000013": {
+        "Position": {
+          "x": 240,
+          "y": 440
+        }
+      },
+      "6f0c1a10-0000-4000-8000-000000000014": {
+        "Position": {
+          "x": 480,
+          "y": 440
+        }
+      },
+      "6f0c1a10-0000-4000-8000-000000000015": {
+        "Position": {
+          "x": 720,
+          "y": 440
+        }
+      },
+      "6f0c1a10-0000-4000-8000-000000000016": {
+        "Position": {
+          "x": 960,
+          "y": 440
+        }
+      },
+      "6f0c1a10-0000-4000-8000-000000000017": {
+        "Position": {
+          "x": 1200,
+          "y": 440
+        }
+      }
+    }
+  },
+  "Actions": [
+    {
+      "Identifier": "6f0c1a10-0000-4000-8000-000000000001",
+      "Type": "UpdateContactData",
+      "Parameters": {
+        "LanguageCode": "${language_code}",
+        "TargetContact": "Current"
+      },
+      "Transitions": {
+        "NextAction": "6f0c1a10-0000-4000-8000-000000000002",
+        "Errors": [
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000002",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "6f0c1a10-0000-4000-8000-000000000002",
+      "Type": "UpdateContactTextToSpeechVoice",
+      "Parameters": {
+        "TextToSpeechVoice": "${voice_id}",
+        "TextToSpeechEngine": "${voice_engine}"
+      },
+      "Transitions": {
+        "NextAction": "6f0c1a10-0000-4000-8000-000000000003",
+        "Errors": [
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000003",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "6f0c1a10-0000-4000-8000-000000000003",
+      "Type": "InvokeLambdaFunction",
+      "Parameters": {
+        "LambdaFunctionARN": "${profile_lookup_arn}",
+        "InvocationTimeLimitSeconds": "8",
+        "InvocationType": "SYNCHRONOUS",
+        "ResponseValidation": {
+          "ResponseType": "STRING_MAP"
+        }
+      },
+      "Transitions": {
+        "NextAction": "6f0c1a10-0000-4000-8000-000000000004",
+        "Errors": [
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000004",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "6f0c1a10-0000-4000-8000-000000000004",
+      "Type": "ConnectParticipantWithLexBot",
+      "Parameters": {
+        "Text": "नमस्ते, मैं क्लिक्न हूँ। दुकान, रास्ता, याद या किसी को फ़ोन, बोलिए। दोहराने के लिए 9 दबाइए।",
+        "LexV2Bot": {
+          "AliasArn": "${lex_bot_alias_arn}"
+        },
+        "LexSessionAttributes": {
+          "contactId": "$.ContactId",
+          "action": "",
+          "transferTo": "",
+          "x-amz-lex:allow-interrupt:*:*": "true",
+          "role": "user",
+          "phone": "$.CustomerEndpoint.Address",
+          "known": "$.External.known",
+          "userName": "$.External.name"
+        }
+      },
+      "Transitions": {
+        "NextAction": "6f0c1a10-0000-4000-8000-000000000005",
+        "Errors": [
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000005",
+            "ErrorType": "NoMatchingCondition"
+          },
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000008",
+            "ErrorType": "InputTimeLimitExceeded"
+          },
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000016",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "6f0c1a10-0000-4000-8000-000000000005",
+      "Type": "Compare",
+      "Parameters": {
+        "ComparisonValue": "$.Lex.SessionAttributes.action"
+      },
+      "Transitions": {
+        "NextAction": "6f0c1a10-0000-4000-8000-000000000008",
+        "Conditions": [
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000006",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "transfer"
+              ]
+            }
+          },
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000010",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "hold"
+              ]
+            }
+          },
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000017",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "hangup"
+              ]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000008",
+            "ErrorType": "NoMatchingCondition"
+          },
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000008",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "6f0c1a10-0000-4000-8000-000000000006",
+      "Type": "TransferParticipantToThirdParty",
+      "Parameters": {
+        "ThirdPartyPhoneNumber": "$.Lex.SessionAttributes.transferTo",
+        "ThirdPartyConnectionTimeLimitSeconds": "${transfer_ring_seconds}",
+        "ContinueFlowExecution": "True"
+      },
+      "Transitions": {
+        "NextAction": "6f0c1a10-0000-4000-8000-000000000017",
+        "Errors": [
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000007",
+            "ErrorType": "CallFailed"
+          },
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000007",
+            "ErrorType": "ConnectionTimeLimitExceeded"
+          },
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000007",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "6f0c1a10-0000-4000-8000-000000000007",
+      "Type": "ConnectParticipantWithLexBot",
+      "Parameters": {
+        "Text": "कॉल नहीं जुड़ी। और क्या मदद करूँ? दोहराने के लिए 9 दबाइए।",
+        "LexV2Bot": {
+          "AliasArn": "${lex_bot_alias_arn}"
+        },
+        "LexSessionAttributes": {
+          "contactId": "$.ContactId",
+          "action": "",
+          "transferTo": "",
+          "x-amz-lex:allow-interrupt:*:*": "true",
+          "role": "user",
+          "phone": "$.CustomerEndpoint.Address",
+          "known": "$.External.known",
+          "userName": "$.External.name"
+        }
+      },
+      "Transitions": {
+        "NextAction": "6f0c1a10-0000-4000-8000-000000000005",
+        "Errors": [
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000005",
+            "ErrorType": "NoMatchingCondition"
+          },
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000008",
+            "ErrorType": "InputTimeLimitExceeded"
+          },
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000016",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "6f0c1a10-0000-4000-8000-000000000008",
+      "Type": "Loop",
+      "Parameters": {
+        "LoopCount": "3"
+      },
+      "Transitions": {
+        "NextAction": "6f0c1a10-0000-4000-8000-000000000015",
+        "Conditions": [
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000009",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "ContinueLooping"
+              ]
+            }
+          },
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000015",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "DoneLooping"
+              ]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000015",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "6f0c1a10-0000-4000-8000-000000000009",
+      "Type": "ConnectParticipantWithLexBot",
+      "Parameters": {
+        "Text": "माफ़ कीजिए, समझ नहीं आया। फिर से बोलिए। दोहराने के लिए 9 दबाइए।",
+        "LexV2Bot": {
+          "AliasArn": "${lex_bot_alias_arn}"
+        },
+        "LexSessionAttributes": {
+          "contactId": "$.ContactId",
+          "action": "",
+          "transferTo": "",
+          "x-amz-lex:allow-interrupt:*:*": "true",
+          "role": "user",
+          "phone": "$.CustomerEndpoint.Address",
+          "known": "$.External.known",
+          "userName": "$.External.name"
+        }
+      },
+      "Transitions": {
+        "NextAction": "6f0c1a10-0000-4000-8000-000000000005",
+        "Errors": [
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000005",
+            "ErrorType": "NoMatchingCondition"
+          },
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000008",
+            "ErrorType": "InputTimeLimitExceeded"
+          },
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000016",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "6f0c1a10-0000-4000-8000-000000000010",
+      "Type": "Loop",
+      "Parameters": {
+        "LoopCount": "40"
+      },
+      "Transitions": {
+        "NextAction": "6f0c1a10-0000-4000-8000-000000000015",
+        "Conditions": [
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000011",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "ContinueLooping"
+              ]
+            }
+          },
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000015",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "DoneLooping"
+              ]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000015",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "6f0c1a10-0000-4000-8000-000000000011",
+      "Type": "InvokeLambdaFunction",
+      "Parameters": {
+        "LambdaFunctionARN": "${vendor_events_arn}",
+        "InvocationTimeLimitSeconds": "8",
+        "InvocationType": "SYNCHRONOUS",
+        "ResponseValidation": {
+          "ResponseType": "STRING_MAP"
+        },
+        "LambdaInvocationAttributes": {
+          "action": "status"
+        }
+      },
+      "Transitions": {
+        "NextAction": "6f0c1a10-0000-4000-8000-000000000012",
+        "Errors": [
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000016",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "6f0c1a10-0000-4000-8000-000000000012",
+      "Type": "Compare",
+      "Parameters": {
+        "ComparisonValue": "$.External.status"
+      },
+      "Transitions": {
+        "NextAction": "6f0c1a10-0000-4000-8000-000000000014",
+        "Conditions": [
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000013",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "pending"
+              ]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000014",
+            "ErrorType": "NoMatchingCondition"
+          },
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000014",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "6f0c1a10-0000-4000-8000-000000000013",
+      "Type": "MessageParticipant",
+      "Parameters": {
+        "Text": "$.External.say"
+      },
+      "Transitions": {
+        "NextAction": "6f0c1a10-0000-4000-8000-000000000010",
+        "Errors": [
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000010",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "6f0c1a10-0000-4000-8000-000000000014",
+      "Type": "ConnectParticipantWithLexBot",
+      "Parameters": {
+        "Text": "$.External.say",
+        "LexV2Bot": {
+          "AliasArn": "${lex_bot_alias_arn}"
+        },
+        "LexSessionAttributes": {
+          "contactId": "$.ContactId",
+          "action": "",
+          "transferTo": "",
+          "x-amz-lex:allow-interrupt:*:*": "true",
+          "role": "user",
+          "phone": "$.CustomerEndpoint.Address",
+          "known": "$.External.known",
+          "userName": "$.External.name"
+        }
+      },
+      "Transitions": {
+        "NextAction": "6f0c1a10-0000-4000-8000-000000000005",
+        "Errors": [
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000005",
+            "ErrorType": "NoMatchingCondition"
+          },
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000008",
+            "ErrorType": "InputTimeLimitExceeded"
+          },
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000016",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "6f0c1a10-0000-4000-8000-000000000015",
+      "Type": "MessageParticipant",
+      "Parameters": {
+        "Text": "ठीक है, मैं कॉल बंद कर रही हूँ। नमस्ते।"
+      },
+      "Transitions": {
+        "NextAction": "6f0c1a10-0000-4000-8000-000000000017",
+        "Errors": [
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000017",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "6f0c1a10-0000-4000-8000-000000000016",
+      "Type": "MessageParticipant",
+      "Parameters": {
+        "Text": "माफ़ कीजिए, मैं अभी जवाब नहीं दे सकती। थोड़ी देर बाद फिर कॉल कीजिए।"
+      },
+      "Transitions": {
+        "NextAction": "6f0c1a10-0000-4000-8000-000000000017",
+        "Errors": [
+          {
+            "NextAction": "6f0c1a10-0000-4000-8000-000000000017",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "6f0c1a10-0000-4000-8000-000000000017",
+      "Type": "DisconnectParticipant",
+      "Parameters": {},
+      "Transitions": {}
+    }
+  ]
+}
